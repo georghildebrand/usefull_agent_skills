@@ -48,15 +48,61 @@ FALLBACK_CATEGORY = "other"
 # #ProblematicAnswer. Two or more capitalised words glued together, so a
 # markdown heading ("# Title") or a one-word tag ("#Title") never matches.
 TAG_RE = re.compile(r"(?<![\w&#])#([A-Z][a-z]+(?:[A-Z][a-z]+)+)\b")
+# Any word after a #. Used only to recognise a configured tag in any spelling,
+# so "#kontextmissing" matches a configured "ContextMissing"-style tag, while a
+# colour such as "#ffcc00" or an issue number never does.
+WORD_TAG_RE = re.compile(r"(?<![\w&#])#([A-Za-z][A-Za-z0-9]{3,40})\b")
 
 
-def find_tags(text):
-    """Comma-separated hashtags of a prompt, without the #; "" when there are none."""
+def find_tags(text, known=()):
+    """Comma-separated hashtags of a prompt, without the #; "" when there are none.
+
+    A tag in `known` matches in any capitalisation and is returned in the
+    spelling of `known`. Other tags must be two or more capitalised words.
+    """
+    canon = {k.lower(): k for k in known}
     seen = []
-    for tag in TAG_RE.findall(text or ""):
-        if tag not in seen:
+    for word in WORD_TAG_RE.findall(text or ""):
+        tag = canon.get(word.lower())
+        if tag is None and TAG_RE.fullmatch("#" + word):
+            tag = word
+        if tag and tag not in seen:
             seen.append(tag)
     return ",".join(seen)
+
+
+# A pause between the end of the agent's work and the next prompt that is longer
+# than this means the user was away (lunch, night), not that the session waited.
+AWAY_SECONDS = 4 * 3600
+
+# A prompt that starts with one of these is never a message to the assistant.
+# The rule is exact, so it needs no model call and it overrides a model label.
+AUTO_PREFIXES = (
+    "<task-notification>",
+    "<system-reminder>",
+    "<local-command-stdout>",
+    "<local-command-caveat>",
+    "<bash-input>",
+    "<bash-stdout>",
+    "<bash-stderr>",
+    "<artifact-content-authored-by-others",
+    "<artifact-view-context",
+    "[Request interrupted by user",
+)
+# Only IDE blocks and nothing else. A block followed by text is a real prompt.
+IDE_ONLY_RE = re.compile(r"^(?:<ide_[a-z_]+>.*?</ide_[a-z_]+>\s*)+$", re.S)
+
+
+def is_automatic(text):
+    """True when the stored head of a prompt cannot be a message to the assistant."""
+    t = (text or "").lstrip()
+    if t.startswith(AUTO_PREFIXES):
+        return True
+    # "! cmd" runs a shell command from the prompt box; it steers nothing.
+    if t.startswith("! ") and t[2:].strip():
+        return True
+    return bool(IDE_ONLY_RE.match(t))
+
 
 DEFAULT_CONFIG = {
     "model": "claude-haiku-4-5-20251001",
@@ -179,6 +225,9 @@ CREATE TABLE IF NOT EXISTS prompts (
   text_head TEXT,
   kind TEXT,
   tags TEXT,
+  agent_s REAL,
+  stall_s REAL,
+  wait_s REAL,
   PRIMARY KEY (session_id, turn)
 );
 CREATE INDEX IF NOT EXISTS idx_prompts_kind ON prompts(kind);
@@ -296,7 +345,13 @@ def migrate(con):
         if col not in have:
             con.execute("ALTER TABLE sessions ADD COLUMN %s INTEGER" % col)
     prompt_cols = {r["name"] for r in con.execute("PRAGMA table_info(prompts)")}
-    # An empty set means the table does not exist yet; the schema creates it.
-    if prompt_cols and "tags" not in prompt_cols:
-        con.execute("ALTER TABLE prompts ADD COLUMN tags TEXT")
+    for col, kind in (
+        ("tags", "TEXT"),
+        ("agent_s", "REAL"),
+        ("stall_s", "REAL"),
+        ("wait_s", "REAL"),
+    ):
+        # An empty set means the table does not exist yet; the schema creates it.
+        if prompt_cols and col not in prompt_cols:
+            con.execute("ALTER TABLE prompts ADD COLUMN %s %s" % (col, kind))
     con.commit()

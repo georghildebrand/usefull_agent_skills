@@ -29,6 +29,7 @@ from common import (  # noqa: E402
     PROMPT_KINDS,
     SCRATCH_DIR,
     connect,
+    is_automatic,
     load_config,
 )
 
@@ -100,35 +101,6 @@ Return ONLY a JSON array, one object per segment, no prose and no code fence:
 
 
 EMPTY_TOPIC = "(no prompts)"
-
-# A prompt that starts with one of these is never a message to the assistant.
-# The rule is exact, so it needs no model call and it overrides a model label.
-AUTO_PREFIXES = (
-    "<task-notification>",
-    "<system-reminder>",
-    "<local-command-stdout>",
-    "<local-command-caveat>",
-    "<bash-input>",
-    "<bash-stdout>",
-    "<bash-stderr>",
-    "<artifact-content-authored-by-others",
-    "<artifact-view-context",
-    "[Request interrupted by user",
-)
-# Only IDE blocks and nothing else. A block followed by text is a real prompt.
-IDE_ONLY_RE = re.compile(r"^(?:<ide_[a-z_]+>.*?</ide_[a-z_]+>\s*)+$", re.S)
-
-
-def is_automatic(text):
-    """True when the stored head of a prompt cannot be a message to the assistant."""
-    t = (text or "").lstrip()
-    if t.startswith(AUTO_PREFIXES):
-        return True
-    # "! cmd" runs a shell command from the prompt box; it steers nothing.
-    if t.startswith("! ") and t[2:].strip():
-        return True
-    return bool(IDE_ONLY_RE.match(t))
-
 
 def mark_automatic(con):
     """Set kind 'auto' on every prompt the rules above recognise, a model label or not."""

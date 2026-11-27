@@ -168,9 +168,31 @@ folder name, so a skill whose own name differs from its folder shows as unused.
 Write such a tag into your own prompt when an answer is wrong, for example
 `#DidNotFollow`. `extract.py` reads tags from the whole prompt text, not only
 from the stored head, and the report counts them under `FLAGGED BY YOU`. A tag
-that is not listed in `error_tags` is counted and marked "not mapped" but changes
-no label. A prompt that only talks about a tag also carries it, so a rare
-false flag is possible.
+listed in `error_tags` matches in any capitalisation, so `#didnotfollow` works.
+Any other tag must be two or more capitalised words glued together; it is counted
+and marked "not mapped" but changes no label. A prompt that only talks about a
+tag also carries it, so a rare false flag is possible. A tag inside an automatic
+prompt, such as a conversation summary that quotes it, is ignored.
+
+## Waiting for you
+
+Most people run several sessions at once. `extract.py` splits the time after
+each typed prompt into three parts and stores them per prompt:
+
+| Column | Meaning |
+|---|---|
+| `agent_s` | the agent worked: gaps of up to 5 minutes between its records |
+| `stall_s` | a silence of more than 5 minutes inside the turn: a permission question, or a long command or background job. The transcript cannot tell these apart |
+| `wait_s` | from the last record of the turn to the next typed prompt: the session waited for you, or you worked elsewhere |
+
+The report prints `WAITING FOR YOU` with the median wait, how many waits exceed
+10 and 30 minutes, and the stalls. A wait over 4 hours counts as an absence and
+is left out of the totals. The last prompt of a session has no wait. A long wait
+is not a loss when you were busy in another session; it is a loss when every
+session was idle. The data does not say which case applies.
+
+Records that carry the time of the next prompt (queue notes, attachments) are not
+agent work, so they are ignored. Only assistant records and tool results count.
 
 ## Closing the gaps
 

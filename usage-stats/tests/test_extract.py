@@ -682,5 +682,110 @@ class AutomaticAndTagTest(unittest.TestCase):
         self.assertNotIn("DidNotFollow", text)
 
 
+def _user(session_id, ts, text):
+    return {
+        "type": "user",
+        "sessionId": session_id,
+        "timestamp": ts,
+        "message": {"role": "user", "content": text},
+    }
+
+
+class WaitTimeTest(unittest.TestCase):
+    """A turn splits into agent work and the time the session waited for the user."""
+
+    @classmethod
+    def setUpClass(cls):
+        sid = "wait-s1"
+        path = os.path.join(tempfile.mkdtemp(prefix="usage-stats-wait-"), sid + ".jsonl")
+        _write_jsonl(
+            path,
+            [
+                _user(sid, "2026-01-01T10:00:00Z", "first request"),
+                _assistant(sid, "2026-01-01T10:02:00Z"),
+                # A tool message in the middle of the turn is not a typed prompt.
+                _user(sid, "2026-01-01T10:02:30Z", "<task-notification> job done"),
+                _assistant(sid, "2026-01-01T10:03:00Z"),
+                # Bookkeeping records that carry the next prompt's time must not
+                # stretch the agent's working time.
+                {"type": "queue-operation", "sessionId": sid,
+                 "timestamp": "2026-01-01T10:12:59Z"},
+                {"type": "attachment", "sessionId": sid,
+                 "timestamp": "2026-01-01T10:13:00Z"},
+                _user(sid, "2026-01-01T10:13:00Z", "second request"),
+                _assistant(sid, "2026-01-01T10:13:20Z"),
+                # A 20 minute silence inside the turn: a stall, not agent work.
+                _assistant(sid, "2026-01-01T10:33:20Z"),
+            ],
+        )
+        cls.rows = {
+            p["turn"]: p for p in extract.extract_file(path)[sid]["prompts"]
+        }
+
+    def test_agent_time_runs_to_the_last_record_of_the_turn(self):
+        self.assertEqual(self.rows[1]["agent_s"], 180.0)
+
+    def test_wait_runs_from_there_to_the_next_typed_prompt(self):
+        self.assertEqual(self.rows[1]["wait_s"], 600.0)
+
+    def test_bookkeeping_records_do_not_stretch_the_turn(self):
+        self.assertEqual(self.rows[1]["agent_s"], 180.0)
+        self.assertEqual(self.rows[1]["wait_s"], 600.0)
+
+    def test_a_tool_message_does_not_end_the_turn(self):
+        self.assertIsNone(self.rows[2]["wait_s"])
+        self.assertIsNone(self.rows[2]["agent_s"])
+
+    def test_the_last_prompt_has_agent_time_and_no_known_wait(self):
+        self.assertEqual(self.rows[3]["agent_s"], 20.0)
+        self.assertIsNone(self.rows[3]["wait_s"])
+
+    def test_a_long_silence_inside_a_turn_is_a_stall_not_agent_work(self):
+        self.assertEqual(self.rows[3]["stall_s"], 1200.0)
+        self.assertEqual(self.rows[1]["stall_s"], 0.0)
+
+    def test_report_totals_leave_out_long_absences(self):
+        import report
+
+        def row(agent, wait, kind="task", stall=0):
+            return {"kind": kind, "agent_s": agent, "wait_s": wait,
+                    "stall_s": stall}
+
+        text = "\n".join(
+            report.wait_lines(
+                [
+                    row(60, 120),
+                    row(60, 1500),
+                    row(60, common.AWAY_SECONDS + 1),
+                    row(30, None, stall=900),
+                    row(99, 99, kind="auto", stall=5000),
+                ]
+            )
+        )
+        self.assertIn("3 typed prompts", text)
+        self.assertIn("1 absence", text)
+        self.assertIn("1 of 2 waits", text)
+        self.assertIn("1 turns stalled over 5 min", text)
+
+
+class TagSpellingTest(unittest.TestCase):
+    def test_a_configured_tag_matches_in_any_capitalisation(self):
+        known = ("ContextMissing", "DidNotFollow")
+        self.assertEqual(
+            common.find_tags("again #contextmissing and #DIDNOTFOLLOW", known),
+            "ContextMissing,DidNotFollow",
+        )
+
+    def test_a_colour_or_issue_number_is_never_a_tag(self):
+        self.assertEqual(common.find_tags("use #ffcc00 and #1234", ("Fix",)), "")
+
+    def test_an_unknown_lowercase_word_is_not_a_tag(self):
+        self.assertEqual(common.find_tags("see #later", ("ContextMissing",)), "")
+
+    def test_is_automatic_lives_in_common(self):
+        self.assertTrue(common.is_automatic("! make test"))
+        self.assertFalse(common.is_automatic("make the test pass"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
+    AWAY_SECONDS,
     FALLBACK_CATEGORY,
     WEEKLY_DIR,
     connect,
@@ -201,6 +202,50 @@ def tag_lines(prompts, error_tags):
     names = ["#%s %d%s" % (t, n, "" if t in error_tags else " (not mapped)")
              for t, n in sorted(counts.items(), key=lambda kv: -kv[1])]
     return ["", "FLAGGED BY YOU (hashtags)"] + wrap_names("  ", names)
+
+
+def wait_lines(prompts):
+    """Where sessions lose time to the user: waiting after a turn, and stalls in it.
+
+    Only typed prompts count. A wait over AWAY_SECONDS means the user was away,
+    so it is counted apart and left out of the totals. A stall is a pause of more
+    than five minutes inside a turn: a permission question, or a long command or
+    background job. The data cannot tell those two apart. [] when nothing is
+    measured.
+    """
+    typed = [p for p in prompts if p["kind"] != "auto"]
+    rows = [p for p in typed if p["wait_s"] is not None]
+    if not rows:
+        return []
+    away = [p for p in rows if p["wait_s"] > AWAY_SECONDS]
+    waits = sorted(p["wait_s"] for p in rows if p["wait_s"] <= AWAY_SECONDS)
+    agent = sum(p["agent_s"] or 0 for p in typed)
+    stalls = [p["stall_s"] for p in typed if (p["stall_s"] or 0) > 0]
+    out = ["", "WAITING FOR YOU"]
+    out.append(
+        "  %d typed prompts with a measured wait; %d absence%s over %d h left out"
+        % (len(rows), len(away), "" if len(away) == 1 else "s",
+           AWAY_SECONDS // 3600)
+    )
+    if waits:
+        over10 = sum(1 for w in waits if w > 600)
+        over30 = sum(1 for w in waits if w > 1800)
+        out.append(
+            "  agent worked %s, sessions waited %s after a turn; median wait %s"
+            % (fmt_duration(agent), fmt_duration(sum(waits)),
+               fmt_duration(waits[len(waits) // 2]))
+        )
+        out.append(
+            "  %d of %d waits over 10 min, %d over 30 min"
+            % (over10, len(waits), over30)
+        )
+    if stalls:
+        out.append(
+            "  %d turns stalled over 5 min inside the turn, %s in total"
+            " (permission question or long job)"
+            % (len(stalls), fmt_duration(sum(stalls)))
+        )
+    return out
 
 
 def tool_lines(con, sessions, noise):
@@ -438,6 +483,7 @@ def render_week(con, iso_week, threshold, use_categories=False, hidden=()):
         out.append("  (%d labelled prompts)" % n)
     cfg = load_config()
     out.extend(tag_lines(prompts, cfg.get("error_tags") or {}))
+    out.extend(wait_lines(prompts))
     out.append("")
     out.extend(hard_lines(sessions, prompts))
     out.append("")

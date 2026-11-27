@@ -21,11 +21,13 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
+    AWAY_SECONDS,
     IDLE_GAP_SECONDS,
     PROMPT_HEAD_CHARS,
     TRANSCRIPT_ROOT,
     connect,
     find_tags,
+    is_automatic,
     load_config,
 )
 
@@ -231,9 +233,27 @@ def iter_records(path):
                 continue
 
 
+def advance_turn(prompt, t):
+    """Add the time up to a working record at t to the open turn of a prompt.
+
+    A gap of up to IDLE_GAP_SECONDS is agent work (agent_s). A longer gap inside
+    the turn is a stall (stall_s): the agent asked a permission question, or a
+    long command or background job ran. A gap over AWAY_SECONDS is an absence
+    and is left out. The prompt keeps a cursor at its last working record; the
+    time from there to the next typed prompt is the wait (wait_s).
+    """
+    gap = max(0.0, t - prompt["_cursor"])
+    if gap <= IDLE_GAP_SECONDS:
+        prompt["agent_s"] += gap
+    elif gap <= AWAY_SECONDS:
+        prompt["stall_s"] += gap
+    prompt["_cursor"] = t
+
+
 def extract_file(path, patterns=None):
     """Aggregate one transcript file into {session_id: {row, prompts, ...}}."""
     patterns = patterns or compile_patterns()
+    known_tags = tuple((load_config().get("error_tags") or {}))
     sessions = {}
     for rec in iter_records(path):
         sid = rec.get("sessionId") or rec.get("session_id")
@@ -292,8 +312,17 @@ def extract_file(path, patterns=None):
             row["is_sidechain"] = 1
 
         t = ts_of(rec)
+        # Only the assistant and the tool results show the agent working. Other
+        # records (queue notes, attachments) carry the time of the next prompt
+        # and would make every turn look as long as the pause before it.
+        working = rec.get("type") == "assistant" or (
+            rec.get("type") == "user" and not user_text(rec)
+        )
         if t is not None:
             st["times"].append(t)
+            turn = st.get("open_turn")
+            if working and turn is not None and turn["_cursor"] is not None:
+                advance_turn(turn, t)
 
         if rec.get("type") == "user":
             text = user_text(rec)
@@ -303,17 +332,28 @@ def extract_file(path, patterns=None):
                     key = ("command", command.group(1))
                     st["usage"][key] = st["usage"].get(key, 0) + 1
                 row["n_user_prompts"] += 1
-                st["prompts"].append(
-                    {
-                        "turn": row["n_user_prompts"],
-                        "ts": rec.get("timestamp"),
-                        "chars": len(text),
-                        "text_head": text[:PROMPT_HEAD_CHARS],
-                        # Read from the whole text: a tag often sits at the end
-                        # of a long prompt, past the stored head.
-                        "tags": find_tags(text),
-                    }
-                )
+                typed = not is_automatic(text[:PROMPT_HEAD_CHARS])
+                open_turn = st.get("open_turn")
+                if typed and open_turn is not None and t is not None:
+                    # The previous typed prompt's turn ended at its last working
+                    # record; the session waited for the user from then on.
+                    open_turn["wait_s"] = max(0.0, t - open_turn["_cursor"])
+                prompt = {
+                    "turn": row["n_user_prompts"],
+                    "ts": rec.get("timestamp"),
+                    "chars": len(text),
+                    "text_head": text[:PROMPT_HEAD_CHARS],
+                    # Read from the whole text: a tag often sits at the end
+                    # of a long prompt, past the stored head.
+                    "tags": find_tags(text, known_tags),
+                    "agent_s": 0.0 if typed and t is not None else None,
+                    "stall_s": 0.0 if typed and t is not None else None,
+                    "wait_s": None,
+                    "_cursor": t,
+                }
+                st["prompts"].append(prompt)
+                if typed:
+                    st["open_turn"] = prompt
 
         elif rec.get("type") == "assistant":
             row["n_assistant"] += 1
@@ -414,8 +454,9 @@ def store(con, sessions):
         )
         con.execute("DELETE FROM prompts WHERE session_id = ?", (sid,))
         con.executemany(
-            "INSERT INTO prompts (session_id,turn,ts,chars,text_head,kind,tags)"
-            " VALUES (?,?,?,?,?,?,?)",
+            "INSERT INTO prompts"
+            " (session_id,turn,ts,chars,text_head,kind,tags,agent_s,stall_s,wait_s)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     sid,
@@ -425,6 +466,9 @@ def store(con, sessions):
                     p["text_head"],
                     old.get(p["turn"]),
                     p["tags"],
+                    p["agent_s"],
+                    p["stall_s"],
+                    p["wait_s"],
                 )
                 for p in st["prompts"]
             ],
