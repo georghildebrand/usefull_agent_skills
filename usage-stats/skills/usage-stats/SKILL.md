@@ -217,6 +217,21 @@ only days with at least five typed prompts.
 A low share means that waiting sessions mostly wait for you while nothing else
 runs. It does not say whether you were reading, thinking or away.
 
+### Stalls by cause
+
+`STALLS INSIDE A TURN` groups every pause of more than five minutes inside a turn
+by what ended it:
+
+| Group | What it means |
+|---|---|
+| background event | an automatic message arrived in the silence (a finished job, a timer) and woke the agent. The session was not waiting for you |
+| question to you, edit tool | the tool finishes at once, so a long pause means a person had to answer. These two groups are the sure part of your wait |
+| shell command, read or web tool, MCP tool, other tool | a permission question or a slow run; the transcript cannot tell which |
+| no tool | an assistant message after a long silence with no tool result and no automatic message; cause unknown |
+
+A scheduled wakeup (a loop) can arrive as an ordinary user message. Such a prompt
+counts as typed, so it adds to the typed-prompt numbers.
+
 ## Closing the gaps
 
 The first pass sends at most 40 prompts per session to the model, and the model

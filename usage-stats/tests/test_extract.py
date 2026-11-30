@@ -800,6 +800,77 @@ class WaitTimeTest(unittest.TestCase):
         self.assertIn("1 turns stalled over 5 min", text)
 
 
+class StallToolTest(unittest.TestCase):
+    """A stall is named after the tool that was pending when the silence ended."""
+
+    @staticmethod
+    def call(sid, ts, tool_id, name):
+        return {
+            "type": "assistant", "sessionId": sid, "timestamp": ts,
+            "message": {"model": "m", "usage": {"output_tokens": 1},
+                        "content": [{"type": "tool_use", "id": tool_id,
+                                     "name": name, "input": {}}]},
+        }
+
+    @staticmethod
+    def result(sid, ts, tool_id):
+        return {
+            "type": "user", "sessionId": sid, "timestamp": ts,
+            "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": tool_id, "content": "ok"}]},
+        }
+
+    def test_the_pending_tool_is_stored_with_the_length_of_the_stall(self):
+        sid = "stall-s1"
+        path = os.path.join(tempfile.mkdtemp(prefix="usage-stats-st-"), sid + ".jsonl")
+        _write_jsonl(path, [
+            _user(sid, "2026-01-01T10:00:00Z", "go"),
+            self.call(sid, "2026-01-01T10:00:10Z", "t1", "Edit"),
+            self.result(sid, "2026-01-01T10:20:10Z", "t1"),  # 20 min wait
+            self.call(sid, "2026-01-01T10:20:20Z", "t2", "Bash"),
+            self.result(sid, "2026-01-01T10:20:25Z", "t2"),  # quick: no stall
+        ])
+        row = extract.extract_file(path)[sid]["prompts"][0]
+        self.assertEqual(row["stall_tools"], [("Edit", 1200.0)])
+
+    def test_an_automatic_message_in_the_silence_names_a_background_event(self):
+        sid = "stall-s2"
+        path = os.path.join(tempfile.mkdtemp(prefix="usage-stats-bg-"), sid + ".jsonl")
+        _write_jsonl(path, [
+            _user(sid, "2026-01-01T10:00:00Z", "start the job"),
+            _assistant(sid, "2026-01-01T10:00:30Z"),
+            _user(sid, "2026-01-01T11:00:00Z", "<task-notification> job finished"),
+            _assistant(sid, "2026-01-01T11:00:20Z"),
+        ])
+        row = extract.extract_file(path)[sid]["prompts"][0]
+        self.assertEqual(row["stall_tools"], [("(background event)", 3590.0)])
+
+    def test_report_groups_stalls_and_names_the_sure_part(self):
+        import report
+
+        def row(tools, kind="task"):
+            return {"kind": kind, "stall_tools": tools}
+
+        text = "\n".join(report.stall_lines([
+            row("Edit:1200,AskUserQuestion:600"),
+            row("Bash:3000,mcp__srv__tool:400"),
+            row("Edit:60000", kind="auto"),
+        ]))
+        self.assertIn("edit tool", text)
+        self.assertIn("1 stalls", text)
+        self.assertIn("for sure (question, edit tool): 30m of 1h 26m", text)
+        self.assertIn("background event", text.split("for sure")[1])
+
+    def test_unknown_and_missing_tools_have_their_own_groups(self):
+        import report
+
+        self.assertEqual(report.stall_class("(none)"), "no tool (model or other)")
+        self.assertEqual(report.stall_class("(background event)"), "background event")
+        self.assertEqual(report.stall_class("SomethingNew"), "other tool")
+        self.assertEqual(report.stall_class("mcp__a__b"), "MCP tool")
+        self.assertEqual(report.stall_lines([{"kind": "task", "stall_tools": None}]), [])
+
+
 class AttentionTest(unittest.TestCase):
     """Busy time, idle gaps and covered waits come from turn intervals."""
 

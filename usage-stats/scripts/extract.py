@@ -233,12 +233,24 @@ def iter_records(path):
                 continue
 
 
-def advance_turn(prompt, t):
+def result_tool(rec, pending):
+    """Name of the tool a tool_result record answers, or None."""
+    content = (rec.get("message", {}) or {}).get("content")
+    if not isinstance(content, list):
+        return None
+    for block in content:
+        if isinstance(block, dict) and block.get("type") == "tool_result":
+            return pending.get(block.get("tool_use_id"))
+    return None
+
+
+def advance_turn(prompt, t, tool=None):
     """Add the time up to a working record at t to the open turn of a prompt.
 
     A gap of up to IDLE_GAP_SECONDS is agent work (agent_s). A longer gap inside
     the turn is a stall (stall_s): the agent asked a permission question, or a
-    long command or background job ran. A gap over AWAY_SECONDS is an absence
+    long command or background job ran; stall_tools names the pending tool of
+    each stall. A gap over AWAY_SECONDS is an absence
     and is left out. The prompt keeps a cursor at its last working record; the
     time from there to the next typed prompt is the wait (wait_s).
     """
@@ -247,6 +259,13 @@ def advance_turn(prompt, t):
         prompt["agent_s"] += gap
     elif gap <= AWAY_SECONDS:
         prompt["stall_s"] += gap
+        # The tool whose result ended the silence is the one that was pending.
+        # With no tool result, an automatic message that arrived in the silence
+        # (a finished background job, a timer) is what woke the agent.
+        if tool is None and prompt["_auto_since"]:
+            tool = "(background event)"
+        prompt["stall_tools"].append((tool or "(none)", gap))
+    prompt["_auto_since"] = False
     # The busy end stops moving after an absence, so one forgotten turn does
     # not look like many hours of work.
     if gap <= AWAY_SECONDS and not prompt["_absent"]:
@@ -300,6 +319,7 @@ def extract_file(path, patterns=None):
                 "models": set(),
                 "times": [],
                 "usage": {},
+                "pending": {},
             },
         )
         row = st["row"]
@@ -328,7 +348,7 @@ def extract_file(path, patterns=None):
             st["times"].append(t)
             turn = st.get("open_turn")
             if working and turn is not None and turn["_cursor"] is not None:
-                advance_turn(turn, t)
+                advance_turn(turn, t, result_tool(rec, st["pending"]))
 
         if rec.get("type") == "user":
             text = user_text(rec)
@@ -356,12 +376,16 @@ def extract_file(path, patterns=None):
                     "stall_s": 0.0 if typed and t is not None else None,
                     "wait_s": None,
                     "agent_end": t if typed and t is not None else None,
+                    "stall_tools": [],
+                    "_auto_since": False,
                     "_absent": False,
                     "_cursor": t,
                 }
                 st["prompts"].append(prompt)
                 if typed:
                     st["open_turn"] = prompt
+                elif open_turn is not None:
+                    open_turn["_auto_since"] = True
 
         elif rec.get("type") == "assistant":
             row["n_assistant"] += 1
@@ -377,6 +401,8 @@ def extract_file(path, patterns=None):
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
                 name = block.get("name")
+                if block.get("id"):
+                    st["pending"][block["id"]] = name
                 row["n_tool_calls"] += 1
                 for key in usage_keys(block):
                     st["usage"][key] = st["usage"].get(key, 0) + 1
@@ -464,8 +490,8 @@ def store(con, sessions):
         con.executemany(
             "INSERT INTO prompts"
             " (session_id,turn,ts,chars,text_head,kind,tags,agent_s,stall_s,"
-            " wait_s,agent_end)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " wait_s,agent_end,stall_tools)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     sid,
@@ -479,6 +505,7 @@ def store(con, sessions):
                     p["stall_s"],
                     p["wait_s"],
                     p["agent_end"],
+                    ",".join("%s:%d" % (n, s) for n, s in p["stall_tools"]) or None,
                 )
                 for p in st["prompts"]
             ],

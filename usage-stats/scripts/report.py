@@ -248,6 +248,67 @@ def wait_lines(prompts):
     return out
 
 
+# Stalls are grouped by the tool that was pending when the silence ended. A tool
+# that finishes at once (a question to the user, an edit) can only be slow when a
+# person has to answer, so those two groups are the sure part of the user's wait.
+STALL_SURE = ("question to you", "edit tool")
+STALL_CLASSES = (
+    ("AskUserQuestion", "question to you"),
+    ("Edit", "edit tool"), ("Write", "edit tool"), ("MultiEdit", "edit tool"),
+    ("NotebookEdit", "edit tool"),
+    ("Bash", "shell command"),
+    ("Agent", "subagent running"), ("Task", "subagent running"),
+    ("Monitor", "waiting tool"), ("TaskOutput", "waiting tool"),
+    ("ScheduleWakeup", "waiting tool"),
+    ("Read", "read or web tool"), ("Grep", "read or web tool"),
+    ("Glob", "read or web tool"), ("WebFetch", "read or web tool"),
+    ("WebSearch", "read or web tool"),
+)
+
+
+def stall_class(tool):
+    for name, label in STALL_CLASSES:
+        if tool == name:
+            return label
+    if tool.startswith("mcp__"):
+        return "MCP tool"
+    if tool == "(background event)":
+        return "background event"
+    if tool == "(none)":
+        return "no tool (model or other)"
+    return "other tool"
+
+
+def stall_lines(prompts):
+    """Stalls inside a turn, grouped by the tool that was pending. [] without data."""
+    groups = {}
+    for p in prompts:
+        if p["kind"] == "auto" or not p["stall_tools"]:
+            continue
+        for item in p["stall_tools"].split(","):
+            tool, _, secs = item.rpartition(":")
+            if secs.isdigit():
+                groups.setdefault(stall_class(tool), []).append(int(secs))
+    if not groups:
+        return []
+    total = sum(sum(v) for v in groups.values())
+    sure = sum(sum(v) for k, v in groups.items() if k in STALL_SURE)
+    out = ["", "STALLS INSIDE A TURN (pause over 5 min, by the tool that was pending)"]
+    for label, secs in sorted(groups.items(), key=lambda kv: -sum(kv[1])):
+        secs.sort()
+        out.append(
+            "  %-26s %4d stalls  %8s  median %s"
+            % (label, len(secs), fmt_duration(sum(secs)), fmt_duration(secs[len(secs) // 2]))
+        )
+    bg = sum(groups.get("background event", []))
+    out.append(
+        "  waiting for you for sure (question, edit tool): %s of %s; a background event"
+        " (finished job, timer) woke the agent after %s; the rest may be a permission"
+        " question or a long run" % (fmt_duration(sure), fmt_duration(total), fmt_duration(bg))
+    )
+    return out
+
+
 ATTENTION_MIN_PROMPTS = 5   # a day needs this many typed prompts to count
 SLOT_SECONDS = 300          # a typed prompt shows the user was there in this slot
 
@@ -615,6 +676,7 @@ def render_week(con, iso_week, threshold, use_categories=False, hidden=()):
     out.extend(tag_lines(prompts, cfg.get("error_tags") or {}))
     out.extend(wait_lines(prompts))
     out.extend(attention_lines(prompts))
+    out.extend(stall_lines(prompts))
     out.append("")
     out.extend(hard_lines(sessions, prompts))
     out.append("")
