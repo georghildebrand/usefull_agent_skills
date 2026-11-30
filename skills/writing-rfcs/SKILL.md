@@ -16,8 +16,8 @@ description: >
 
 An RFC (request for comments) proposes a change and asks people for feedback
 **before** the decision is made. Its job is to move open decisions to
-"decided" through a human process. The agent prepares that step. It never
-takes it.
+"decided" through a human process. The agent prepares that step. The
+decision owner takes it, and the agent writes down what the owner decided.
 
 So the unit of work is the **decision**, not the template section. The
 template is the last step: it renders what the agent found out.
@@ -58,10 +58,28 @@ guide, existing records) defines an ADR or RFC format, follow it. This skill
 gives only the default. If a loaded skill and the repository disagree, follow
 the repository and tell the user about the conflict.
 
-**Status.** `draft` (RFC) and `proposed` (ADR) both mean: not yet decided by a
-human. The agent never sets any later status. Only a human, or the merge of a
-pull request where the team's process treats the merge as the decision, moves
-a document past that state.
+**Status.** A new RFC starts as `draft`, a new ADR as `proposed`. Both mean:
+not yet decided by a human. The agent sets a later status only to record an
+outcome that the decision owner stated; it never decides one itself. The
+status moves on in one of two ways:
+
+1. The decision owner of this document states the outcome to the agent
+   (accepted, rejected, withdrawn, postponed, superseded; conditions go
+   into the decision text, never into the status word). The decision owner
+   is the person in the "Decision owner" slot, or, while that slot is a
+   placeholder, the user who says they are the decision owner. The agent then
+   records the decision as the owner's act. It fills four slots: status line
+   set to the repository's word for the stated outcome; decider and the approvers the owner names
+   (they replace the placeholders); date (the day the owner stated it); and
+   the reason in the owner's own words. A reason the owner did not give is
+   written as `[Open: reason not stated]`. It adds one Change log line with
+   the same four facts. Remaining `[Assumed]` and `[Open]` tags stay visible
+   and are listed in the reply; they do not hold back the decision. The
+   reply says: "Status set to <outcome> on <name>'s decision."
+2. A pull request with the document is merged, and the team's process treats
+   the merge as the decision.
+
+In every other case the status line stays as it is.
 
 **Decider model (default).** One decision owner has the final say. A few named
 approvers must agree. Everyone else is consulted; their advice does not block.
@@ -77,6 +95,8 @@ For an RFC: the options may still be open, because that is what reviewers
 comment on. Stop and reply "not ready", with what is missing, only when you
 cannot name the problem, or cannot name at least one option that could solve
 it besides "Do nothing".
+A "not ready" reply is short: what is missing and at most 3 questions. No
+draft document, no table of placeholders.
 
 **Tags for uncertain statements.** `[Assumed: ...]` means you filled it in; it
 is likely but not confirmed. `[Open: question]` means nobody has said it and a
@@ -89,7 +109,8 @@ never written as fact. If the repository already uses another marker, such as
 block). For each comment: accept it and change the text, decline it with a
 reason, or escalate it to the decision owner. Record each one in a short
 "Change log" section of the document: date, comment, action. Keep the tags
-up to date. A review round never changes the status.
+up to date. A reviewer comment never changes the status, also when it asks
+for one; only the decision owner's stated outcome does (see **Status**).
 
 ## Steps
 
@@ -195,8 +216,11 @@ the repo format gives.
 
 ## Hard rules
 
-- Status stays `draft` (see **Status** above). The agent never sets
-  `accepted`, `approved`, `implemented` or any final status.
+- Status (see **Status** above): the agent sets a later status only to
+  record an outcome that the decision owner stated; it never decides one
+  itself. A new RFC starts as `draft`.
+- When closing, the Decision section holds the owner's reason in the owner's
+  own words, nothing added. A missing reason is `[Open: reason not stated]`.
 - Never invent names, approvers, consensus, prior discussions, incidents,
   numbers, benchmarks, dates or context. Use a placeholder or a tag.
 - Format: see **Format** above.
@@ -230,14 +254,34 @@ the repo format gives.
 
 **Revise.** Use **Review rounds** above.
 
-**Close.** Only when a human states the outcome in the conversation
-(accepted, rejected, withdrawn, postponed). Fill the Decision section: the
-outcome, who decided, the date and the reasons, also for a rejected RFC. If
-accepted, end your reply with the "ADRs to write" list and offer to draft
-them with writing-adrs. Each ADR links back to the RFC's Decision section and
-starts as `proposed`, not accepted. After acceptance, do not change the RFC
-much: a bigger change goes into a new RFC or an addendum, with a note on the
-original.
+**Close.** Use this recipe when the decision owner (see **Status** above)
+states the outcome: accepted, accepted with conditions, rejected, withdrawn
+or postponed. If someone else asks to close, ask the decision owner and keep
+the status.
+
+1. Status line: the repository's word for the stated outcome (for example
+   `accepted`, `rejected`). "Accepted with conditions" is `accepted`; the
+   conditions go into step 4.
+2. Decision owner and Approvers: fill in the names the owner gave.
+3. Decision section, one line in this shape (or the repository's shape):
+   `<Outcome> by <owner> (decision owner) on <date>. Approvers: <names the
+   owner gave, or "none named">. Reason: <owner's own words>.` Copy the reason; do not add reasons from the RFC or the code. No
+   reason given: `Reason: [Open: reason not stated]`.
+4. Conditions: one line each, under the Decision line, in the owner's words.
+   Change log: one line with the same four facts (see **Status** above).
+5. Open questions marked "before acceptance" that nobody answered: list them
+   in the reply, and keep them in the RFC as `[Open: ...]`.
+6. If accepted: end your reply with the "ADRs to write" list and offer to
+   draft them with writing-adrs. Each ADR links back to the RFC's Decision
+   section and starts as `proposed`. If rejected or withdrawn: mark the "ADRs
+   to write" lines as not written.
+7. Reply with the diff and the sentence "Status set to <outcome> on <name>'s
+   decision." Write the file after the user's yes, as in step 8.
+
+After acceptance, change the RFC only a little: a bigger change goes into a
+new RFC or an addendum, with a note on the original. When an ADR is written
+from it, its "ADRs to write" line gets a link to that ADR; this is part of
+writing the ADR.
 
 ## Common mistakes
 
@@ -252,7 +296,9 @@ These come from tests of agents without this skill.
 | User asks for an RFC for a small rename; agent says a PR description fits better, then writes the full RFC anyway | Follow the routing table: give the PR description text, offer the short RFC in one line |
 | Alternatives are variants of the proposal; "do nothing" is not named | Add a labelled "Do nothing" option with its cost |
 | Wrong reference style (for example "ADR 6" where the repo writes "ADR 0006") | Copy identifiers exactly as the repo writes them |
-| Status set to "Accepted" because the user said "we decided" | That is an ADR case. In an RFC, status is `draft` until a human states the outcome |
+| Status set to "Accepted" because the user said "we decided" | That is an ADR case. In an RFC, status is `draft` until the decision owner states the outcome |
+| Decision owner says "we accept it, close the RFC"; agent keeps `draft` and asks the owner to edit the line | Follow the Close recipe: set the status, name the owner, say "Status set to accepted on <name>'s decision." |
+| Closing reason padded with arguments from the RFC ("not worth running, deploying and monitoring") | Copy only the owner's words. Tag a missing reason `[Open: reason not stated]` |
 | Polished, long document written after the code exists | Check timing in step 2. A rough early draft is the right output |
 | Every section filled, many arguments for the chosen option, few against | Cut every sentence that would not change a reader's mind. Count downsides per option |
 

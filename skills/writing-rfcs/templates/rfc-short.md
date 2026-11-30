@@ -50,7 +50,7 @@ problem and why now.>
 
 ## Decision
 
-<Empty until a human states the outcome: outcome, who decided, date, reasons.>
+<Empty until the decision owner states the outcome. Then: "<Outcome> by <owner> (decision owner) on <date>. Reason: <owner's own words>.">
 
 ## ADRs to write
 

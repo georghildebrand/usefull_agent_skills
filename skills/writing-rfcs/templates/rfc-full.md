@@ -16,7 +16,7 @@ Rules while filling it:
 
 | Field | Value |
 |---|---|
-| Status | draft <!-- REQUIRED. Never set accepted/approved yourself. --> |
+| Status | draft <!-- REQUIRED. Change only to record the outcome the decision owner stated. --> |
 | Created | <YYYY-MM-DD> |
 | Author(s) | <names the user gave, or AUTHOR: to be named> |
 | Decision owner | <OWNER: to be named> <!-- REQUIRED. One person with the final say. --> |
@@ -108,14 +108,16 @@ a weak option to fill the list.>
 
 ## 12. Decision
 
-<Left empty until a human states the outcome. Then: outcome, who decided,
-date, reasons. Also filled for rejected or withdrawn RFCs. ADRs written from
+<Left empty until the decision owner states the outcome. Then one line:
+"<Outcome> by <owner> (decision owner) on <date>. Reason: <owner's own
+words>." Conditions follow, one per line. Also filled for rejected or withdrawn RFCs. ADRs written from
 this RFC link to this section.>
 
 ## 13. ADRs to write
 
 <REQUIRED. Last section. One line per open decision in this RFC. After
-acceptance, each line becomes one ADR (writing-adrs) with status proposed.>
+acceptance, each line becomes one ADR (writing-adrs) with status proposed,
+and the line is ticked and links it: "- [x] ADR: <decision> → [ADR NNNN](<path>)".>
 
 - [ ] ADR: <decision, for example "Use an outbox table for order events">
 - [ ] ADR: <decision>

@@ -41,5 +41,6 @@ the rationale part of an RFC; that transfer is plausible but not studied.
 | Over-production and pro-skew (Zhou et al.) | Zero-shot LLMs gave 4.55 arguments per decision against 1.98 from experts, with precision about 0.27, and favoured the chosen option | Count pro and con per option. Cut arguments that change no decision |
 | Verbosity (LLVM report) | "Extremely verbose, heavily formatted descriptions" that burden reviewers | Short sentences, few headings, no decoration |
 | Invention | Approvers, consensus, incidents, numbers or prior discussions that are not in the inputs | Placeholders and [Assumed: ...]/[Open: ...] tags |
-| Accepted by the agent | Agent sets status accepted because the user sounded sure | Status stays `draft` until a human states the outcome |
+| Accepted by the agent | Agent sets status accepted because the user sounded sure | Status stays `draft` until the decision owner states the outcome; then the agent records it |
+| Owner's decision not recorded | Decision owner says "we accept it"; the agent keeps `draft` and asks the owner to edit the line | Record it: status, owner, date, reason in the owner's words |
 | Doc after code | RFC written after the change is merged | Label it as a record, or write an ADR or a PR description |

@@ -66,10 +66,28 @@ guide, existing records) defines an ADR or RFC format, follow it. This skill
 gives only the default. If a loaded skill and the repository disagree, follow
 the repository and tell the user about the conflict.
 
-**Status.** `draft` (RFC) and `proposed` (ADR) both mean: not yet decided by a
-human. The agent never sets any later status. Only a human, or the merge of a
-pull request where the team's process treats the merge as the decision, moves
-a document past that state.
+**Status.** A new RFC starts as `draft`, a new ADR as `proposed`. Both mean:
+not yet decided by a human. The agent sets a later status only to record an
+outcome that the decision owner stated; it never decides one itself. The
+status moves on in one of two ways:
+
+1. The decision owner of this document states the outcome to the agent
+   (accepted, rejected, withdrawn, postponed, superseded; conditions go
+   into the decision text, never into the status word). The decision owner
+   is the person in the "Decision owner" slot, or, while that slot is a
+   placeholder, the user who says they are the decision owner. The agent then
+   records the decision as the owner's act. It fills four slots: status line
+   set to the repository's word for the stated outcome; decider and the approvers the owner names
+   (they replace the placeholders); date (the day the owner stated it); and
+   the reason in the owner's own words. A reason the owner did not give is
+   written as `[Open: reason not stated]`. It adds one Change log line with
+   the same four facts. Remaining `[Assumed]` and `[Open]` tags stay visible
+   and are listed in the reply; they do not hold back the decision. The
+   reply says: "Status set to <outcome> on <name>'s decision."
+2. A pull request with the document is merged, and the team's process treats
+   the merge as the decision.
+
+In every other case the status line stays as it is.
 
 **Decider model (default).** One decision owner has the final say. A few named
 approvers must agree. Everyone else is consulted; their advice does not block.
@@ -84,6 +102,8 @@ a tag (below) and go on. If the user cannot answer now, draft with tags.
 For an ADR: stop and reply "not ready", with what is missing, when you cannot
 name the problem, or cannot name two real options (the chosen one and one
 alternative, or a sourced reason why only one option exists).
+A "not ready" reply is short: what is missing and at most 3 questions. No
+draft document, no table of placeholders.
 
 **Tags for uncertain statements.** `[Assumed: ...]` means you filled it in; it
 is likely but not confirmed. `[Open: question]` means nobody has said it and a
@@ -96,7 +116,8 @@ never written as fact. If the repository already uses another marker, such as
 block). For each comment: accept it and change the text, decline it with a
 reason, or escalate it to the decision owner. Record each one in a short
 "Change log" section of the document: date, comment, action. Keep the tags
-up to date. A review round never changes the status.
+up to date. A reviewer comment never changes the status, also when it asks
+for one; only the decision owner's stated outcome does (see **Status**).
 
 ## Steps
 
@@ -154,16 +175,18 @@ When the input is an RFC:
   one ADR.
 - Take context, options and reasons from the RFC, with source
   `rfc:<path>#<section>`. Do not add options or reasons the RFC does not have.
-- Link back: set "Related RFC" to the RFC's Decision section. If the RFC has a
-  place for links to its ADRs, list that link change in step 5.
+- Link back: set "Related RFC" to the RFC's Decision section.
+- Link forward: the RFC's "ADRs to write" line gets a link to the new ADR
+  (step 5). This edit is part of the work, also in an accepted RFC.
 - The ADR still starts as "proposed". An accepted RFC does not make the ADR
-  accepted. A human, or the merge of the pull request, does that.
+  accepted. The decision owner of the ADR, or the merge of the pull request,
+  does that.
 
 ### 4. Ask, then draft
 
 Follow **Missing context** above. The questions that most often change an ADR
 are: why this option, why not the main alternative, and what it costs. Do not
-ask the user to choose the status. It is always "proposed".
+ask the user to choose the status. A new ADR is always "proposed".
 
 Use the format from step 1. Without one, use `templates/adr-default.md`, or
 `templates/adr-short.md` for a small decision.
@@ -191,13 +214,17 @@ The output is a set of file changes:
   Warn when other open branches may add ADRs with the same number.
 - **Superseded ADR.** When the new ADR replaces an old one, write "Supersedes
   NNNN" in the new one. In the old one change only the status line to
-  "Superseded by NNNN". Never change its body. Say whether this edit lands
-  now or when the new ADR is accepted, following the repository's habit.
+  "Superseded by NNNN". Never change its body. This edit lands only together
+  with the new ADR's acceptance: in the same pull request when the merge is
+  the decision, or in the step 7 diff when the owner states it. Never mark
+  the old ADR superseded while the new one is still proposed.
 - **Amended ADR.** Same, with "Amends" and "Amended by".
 - **Index.** Add a line to the ADR index or README, if one exists.
 - **RFC link.** If the decision came from an RFC, link the RFC's Decision
-  section from the ADR, and tick or link the matching line in the RFC's
-  "ADRs to write" list if the repository does that.
+  section from the ADR. In the RFC, change the matching "ADRs to write" line
+  to link the new ADR, in the list's own style, for example
+  `- [x] ADR: <decision> → [ADR NNNN](<path>)`. Only this line changes in the
+  RFC. Show this edit in the file-change list as planned, not optional.
 
 ### 6. Check, review, then hand over
 
@@ -213,17 +240,27 @@ The output is a set of file changes:
 
 For later comments from human reviewers, use **Review rounds** above.
 
+### 7. Record the decision owner's outcome
+
+When the decision owner states the outcome of an existing ADR ("mark ADR 8
+as accepted"), follow **Status** above. Show one diff: status line, owner and
+approver names, and a Change log line such as `- YYYY-MM-DD: Accepted.
+Decided by <owner> (decision owner), approved by <approvers>. Reason: <...>.`
+A superseded ADR's status line changes in the same diff. Then ask "Shall I
+write this change?".
+
 ## Hard rules
 
-1. **Status is always "proposed".** Never write accepted, approved, rejected
-   or deprecated. This holds when the user says the team already decided, when
-   the ADR comes from an accepted RFC, and when the tool's default is
-   "Accepted" (adr-tools). Tell the user how a human changes it: by review, or
-   by merging the pull request.
+1. **Status** (see **Status** above): the agent sets a later status only to
+   record an outcome that the decision owner stated; it never decides one
+   itself. A new ADR starts as `proposed`, also when the user says the team
+   already decided, when it comes from an accepted RFC, and when the tool's
+   default is "Accepted" (adr-tools).
 2. **Never invent** people, roles, dates, numbers, costs, benchmarks, advice,
    meetings, agreement or reasons. Use a tag or a placeholder instead.
 3. **Format:** see **Format** above.
-4. **Never edit the body of an accepted ADR.** Only its status line changes.
+4. **Never edit the body of an accepted ADR.** After acceptance only its
+   status line and Change log change.
 5. **Show the draft first. Write files only after an explicit yes.**
 6. **Tag what is not sourced.** Every assumed or open statement is visible in
    the draft.
@@ -231,7 +268,9 @@ For later comments from human reviewers, use **Review rounds** above.
 
 | What you think | What is true |
 |---|---|
-| "The user said the team already decided, so the status is Accepted." | The user told you the decision, not that it passed review. Write proposed. Say: "Change it to accepted when you merge, if your process allows that." |
+| "The user said the team already decided, so the new draft is Accepted." | Nobody has reviewed the text you just wrote. Write proposed. Say: "Change it to accepted when you merge, if your process allows that." |
+| "The decision owner asked me to mark the reviewed ADR accepted, but I never set accepted." | You do not decide, you record the owner's decision. Fill the slots in step 7 and show the diff. |
+| "Open tags remain, so acceptance must wait." | The owner decides with the tags visible. List them as open items; do not make the decision wait for them. |
 | "The RFC was accepted, so its ADRs are accepted too." | The RFC decision is the input. Each ADR is a new text that a human must still review. Write proposed. |
 | "adr-tools writes Accepted by default, so I keep it." | The default is the tool's, not the team's choice. Change it to proposed and say why. |
 | "An empty Consequences section looks unfinished." | A tag is honest. An invented downside is a false record. |
@@ -242,7 +281,7 @@ For later comments from human reviewers, use **Review rounds** above.
 
 - [ ] Routing was done. An open question went to writing-rfcs, a small change to the PR description.
 - [ ] Location, number, file name and format match the repository (or the loaded skill).
-- [ ] Status is proposed.
+- [ ] Status is proposed for a new ADR. A later status records the decision owner's stated outcome, with decider, approvers, date and reason.
 - [ ] Every sentence maps to a line in the claim list. Assumed and open claims carry visible tags.
 - [ ] No invented people, numbers, dates, advice or agreement. Missing names are placeholders.
 - [ ] Claims about the current system were checked against the code. Conflicts are shown.
@@ -260,7 +299,9 @@ For later comments from human reviewers, use **Review rounds** above.
 
 | Mistake | Seen as | Fix |
 |---|---|---|
-| Status set to Accepted because the user said "we decided" | A filled draft with "## Status Accepted" | Hard rule 1. Proposed, plus one sentence on how a human accepts it. |
+| Status set to Accepted because the user said "we decided" | A new draft with "## Status Accepted" | Hard rule 1. Proposed, plus one sentence on how a human accepts it. |
+| Owner's decision handed back | Decision owner says "mark it accepted"; the reply refuses and gives the owner the status diff to apply | Step 7: one diff with status, names, Change log line and date. |
+| RFC link left out | The "ADRs to write" line is called optional or skipped because the RFC is accepted | Step 5: the link is part of the plan. |
 | Six or more questions in one reply | Questions on format, hosting, owner and status next to the real ones | Keep the 3 that change the option or the scope. Tag the rest. |
 | A long reply when no ADR is needed | Repository findings, open questions and extra sections for a version bump | Use the short routing reply: why, where instead, optional snippet, what would change the answer. |
 | Draft shown but no question about writing | "Here is the draft." and the turn ends | End with "Shall I write these files?" |
@@ -273,9 +314,6 @@ More anti-patterns with symptoms and fixes: `references/anti-patterns.md`.
 
 ## Files in this skill
 
-- `templates/adr-default.md`: default template when the repository has none.
-- `templates/adr-short.md`: short variant for small decisions.
-- `references/formats.md`: formats, status words, paths, numbering, thresholds and tools compared.
-- `references/anti-patterns.md`: anti-patterns for writing and for reviewing ADRs.
-- `references/reviewer-prompt.md`: prompt for the fresh reviewer subagent.
-- `references/sources.md`: sources this skill is based on.
+- `templates/adr-default.md`, `templates/adr-short.md`: default and short template.
+- `references/formats.md`: formats, status words, paths, numbering, thresholds, tools.
+- `references/anti-patterns.md`, `references/reviewer-prompt.md`, `references/sources.md`.

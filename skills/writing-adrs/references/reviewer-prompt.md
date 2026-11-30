@@ -35,7 +35,8 @@ Check:
    effect on operations or maintenance?
 8. Can a team act on the decision? Is there a way to check it is followed,
    or a date or event to look at it again?
-9. Is the status "proposed"? Does an older ADR change only in its status line?
+9. Is the status "proposed", or a decision owner's outcome with decider, date
+   and reason? Does an older ADR change only in its status line?
 10. Is it one decision, about one page, without sales words?
 
 After the list, write the questions a new reader would ask that the ADR does

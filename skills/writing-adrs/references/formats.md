@@ -31,10 +31,11 @@ deprecated, superseded by NNNN.
 - GDS Way: in GitHub the pull request state is the status. An ADR merged to
   main counts as accepted.
 
-The agent writes only "proposed". It means the same as `draft` in an RFC:
-not yet decided by a human. In a repository where the pull request is
-the status, the agent opens a draft pull request and does not set a status
-word that says accepted.
+A new ADR starts as "proposed". It means the same as `draft` in an RFC:
+not yet decided by a human. The agent writes a later status word only to
+record the outcome the decision owner stated (see **Status** in SKILL.md).
+In a repository where the pull request is the status, the agent opens a
+draft pull request and does not set a status word that says accepted.
 
 Keep rejected ADRs. Record the reason, so the same discussion does not start
 again.
