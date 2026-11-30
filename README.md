@@ -63,6 +63,12 @@ repository as a marketplace; each keeps its state under `~/.claude/<name>/`.
 no hook. It calls a cheap model to name topics; run `classify.py --dry-run`
 first to see the estimated cost.
 
+## Git hooks
+
+| Hook | What it does | Use when |
+|---|---|---|
+| [`push-guard`](push-guard/README.md) | `pre-push` check: stops a push whose added lines or commit messages hold a term from a private list that lives outside every repository. Also scans a revision range or a whole tree without pushing. | You publish to a public remote and a hand scan keeps missing names that nobody put on its list |
+
 ## Agents
 
 Standalone subagents with their own MCP servers. They are not plugins, because a
