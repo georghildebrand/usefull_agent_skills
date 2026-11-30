@@ -64,6 +64,24 @@ only finds known advisories. Say so.
 **5. Runtime behavior.** Grep the main source for sockets, HTTP clients, process spawns,
 file deletes and telemetry. Record what is opt-in, such as a port opened only by a flag.
 
+## Updating installed plugins and skills
+
+An update installs new code just like a first install, so it gets the same review. First
+find out which sources have new code:
+
+```bash
+python3 scripts/check-updates.py          # add --no-fetch to skip git fetch
+```
+
+It compares each plugin's installed commit (`gitCommitSha` in
+`~/.claude/plugins/installed_plugins.json`) with its source, and each skill repo behind a
+symlink in `~/.claude/skills` with its upstream branch. The marketplace commit count alone
+is misleading: a marketplace whose entry says `source: github` or `source: url` holds
+only metadata, and the plugin code comes from that other repo. Then review only the
+sources with new commits, on the range `installed..upstream`, with the steps above.
+`claude plugin update` copies files and runs nothing; the new hooks run at the next
+session start, so read the hooks and every script they call.
+
 ## Install instructions
 
 Write instructions only from commands whose execution points you reviewed. For each
