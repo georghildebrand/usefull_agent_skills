@@ -518,6 +518,37 @@ class InventoryTest(unittest.TestCase):
         # No value from the settings files may end up in the stored list.
         self.assertNotIn("SECRET", repr(items))
 
+    def test_a_plugin_switched_off_in_settings_is_not_listed(self):
+        import inventory
+
+        home = tempfile.mkdtemp(prefix="usage-stats-home-")
+        paths = {}
+        for name in ("on", "off", "back"):
+            plugin = os.path.join(home, "cache", name)
+            os.makedirs(os.path.join(plugin, "skills", "sk"))
+            open(os.path.join(plugin, "skills", "sk", "SKILL.md"), "w").close()
+            paths[name] = plugin
+        os.makedirs(os.path.join(home, "plugins"))
+        with open(os.path.join(home, "plugins", "installed_plugins.json"), "w") as fh:
+            json.dump(
+                {"plugins": {k + "@m": [{"installPath": v}] for k, v in paths.items()}},
+                fh,
+            )
+        with open(os.path.join(home, "settings.json"), "w") as fh:
+            json.dump(
+                {
+                    "enabledPlugins": {"off@m": False, "back@m": False, "on@m": True},
+                    "env": {"TOKEN": "SECRET"},
+                },
+                fh,
+            )
+        # The local file switches one plugin on again.
+        with open(os.path.join(home, "settings.local.json"), "w") as fh:
+            json.dump({"enabledPlugins": {"back@m": True}}, fh)
+        items = inventory.installed_items(home, None)
+        self.assertEqual([n for _k, n, _s in items], ["back:sk", "on:sk"])
+        self.assertNotIn("SECRET", repr(items))
+
     def test_report_lists_installed_items_without_recent_use(self):
         import inventory
         import report

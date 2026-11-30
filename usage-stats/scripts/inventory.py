@@ -9,6 +9,7 @@ Sources:
   ~/.claude/skills/<name>/                      user skills
   ~/.claude/agents/<name>.md                    user subagents
   each installed plugin: skills/, agents/, .mcp.json
+                                                (plugins switched off in settings are skipped)
   mcpServers in the Claude Code user settings   user MCP servers (names only)
 
 Usage:
@@ -81,8 +82,32 @@ def installed_plugins(home):
         entry = entries[0] if isinstance(entries, list) and entries else entries
         path = entry.get("installPath") if isinstance(entry, dict) else None
         if path:
-            found.append((key.split("@")[0], path))
+            found.append((key.split("@")[0], path, key))
     return found
+
+
+def disabled_plugins(home):
+    """Plugin keys ("name@marketplace") that the user settings switch off.
+
+    Only the boolean values under enabledPlugins are read, never any other key.
+    A local settings file overrides the user settings file. An installed plugin
+    that is switched off adds nothing to the context, so it is not listed.
+    """
+    off = set()
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            with open(os.path.join(home, name), encoding="utf-8") as fh:
+                node = json.load(fh).get("enabledPlugins")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(node, dict):
+            continue
+        for key, value in node.items():
+            if value is False:
+                off.add(key)
+            elif value is True:
+                off.discard(key)
+    return off
 
 
 def installed_items(home=CLAUDE_HOME, user_settings=None):
@@ -92,7 +117,10 @@ def installed_items(home=CLAUDE_HOME, user_settings=None):
         items[("skill", n)] = "user"
     for n in _md_names(os.path.join(home, "agents")):
         items[("subagent", n)] = "user"
-    for plugin, path in installed_plugins(home):
+    off = disabled_plugins(home)
+    for plugin, path, key in installed_plugins(home):
+        if key in off:
+            continue
         for n in _dirs_with(os.path.join(path, "skills"), "SKILL.md"):
             items[("skill", "%s:%s" % (plugin, n))] = "plugin " + plugin
         for n in _md_names(os.path.join(path, "agents")):
