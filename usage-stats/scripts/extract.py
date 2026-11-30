@@ -247,6 +247,12 @@ def advance_turn(prompt, t):
         prompt["agent_s"] += gap
     elif gap <= AWAY_SECONDS:
         prompt["stall_s"] += gap
+    # The busy end stops moving after an absence, so one forgotten turn does
+    # not look like many hours of work.
+    if gap <= AWAY_SECONDS and not prompt["_absent"]:
+        prompt["agent_end"] = t
+    else:
+        prompt["_absent"] = True
     prompt["_cursor"] = t
 
 
@@ -349,6 +355,8 @@ def extract_file(path, patterns=None):
                     "agent_s": 0.0 if typed and t is not None else None,
                     "stall_s": 0.0 if typed and t is not None else None,
                     "wait_s": None,
+                    "agent_end": t if typed and t is not None else None,
+                    "_absent": False,
                     "_cursor": t,
                 }
                 st["prompts"].append(prompt)
@@ -455,8 +463,9 @@ def store(con, sessions):
         con.execute("DELETE FROM prompts WHERE session_id = ?", (sid,))
         con.executemany(
             "INSERT INTO prompts"
-            " (session_id,turn,ts,chars,text_head,kind,tags,agent_s,stall_s,wait_s)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " (session_id,turn,ts,chars,text_head,kind,tags,agent_s,stall_s,"
+            " wait_s,agent_end)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     sid,
@@ -469,6 +478,7 @@ def store(con, sessions):
                     p["agent_s"],
                     p["stall_s"],
                     p["wait_s"],
+                    p["agent_end"],
                 )
                 for p in st["prompts"]
             ],

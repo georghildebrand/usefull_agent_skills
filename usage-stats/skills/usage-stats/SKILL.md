@@ -199,6 +199,24 @@ session was idle. The data does not say which case applies.
 Records that carry the time of the next prompt (queue notes, attachments) are not
 agent work, so they are ignored. Only assistant records and tool results count.
 
+## Attention
+
+`ATTENTION` answers one question: does a long wait cost time? A session that
+waits while you work in another session costs nothing. It costs time when no
+session works at all. `extract.py` stores `agent_end`, the end of the agent's work
+in each turn, so the report can lay all turns of a day on one time line. It counts
+only days with at least five typed prompts.
+
+| Line | Meaning |
+|---|---|
+| some session working | share of the span from first prompt to last agent work in which at least one session ran. Shown as a range: the lower end uses only turns without a stall, the upper end all turns, because a stall cannot be placed in time |
+| no session working | the rest, split into gaps up to 5 minutes, 5 to 30 minutes and over 30 minutes. Long gaps are usually breaks and meetings; the data cannot tell |
+| 5-minute slots with a typed prompt | a lower bound of your active time: reading and thinking leave no trace |
+| waits during which another session worked | share of the waiting time of all sessions that overlaps work in a different session, again as a range |
+
+A low share means that waiting sessions mostly wait for you while nothing else
+runs. It does not say whether you were reading, thinking or away.
+
 ## Closing the gaps
 
 The first pass sends at most 40 prompts per session to the model, and the model

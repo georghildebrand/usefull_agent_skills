@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, "fixtures", "sample_session.jsonl")
@@ -797,6 +798,93 @@ class WaitTimeTest(unittest.TestCase):
         self.assertIn("1 absence", text)
         self.assertIn("1 of 2 waits", text)
         self.assertIn("1 turns stalled over 5 min", text)
+
+
+class AttentionTest(unittest.TestCase):
+    """Busy time, idle gaps and covered waits come from turn intervals."""
+
+    BASE = datetime(2026, 1, 1, 10, 0, tzinfo=timezone.utc).timestamp()
+
+    def turn(self, sid, start, end, wait=None, stall_s=0):
+        iso = datetime.fromtimestamp(
+            self.BASE + start, timezone.utc
+        ).isoformat()
+        return {
+            "session_id": sid, "kind": "task", "ts": iso,
+            "agent_end": self.BASE + end, "stall_s": stall_s, "wait_s": wait,
+        }
+
+    def stats(self, stalled=False):
+        import report
+
+        old, report.ATTENTION_MIN_PROMPTS = report.ATTENTION_MIN_PROMPTS, 2
+        try:
+            return report.attention_stats([
+                self.turn("A", 0, 600, wait=1200),
+                self.turn("B", 300, 1500, wait=900, stall_s=60 if stalled else 0),
+                self.turn("A", 1800, 2100),
+                self.turn("B", 2400, 2460),
+            ])
+        finally:
+            report.ATTENTION_MIN_PROMPTS = old
+
+    def test_busy_time_is_the_union_of_all_sessions(self):
+        s = self.stats()
+        self.assertEqual((s["busy_low"], s["busy_high"]), (1860.0, 1860.0))
+
+    def test_stalls_move_only_the_lower_bound(self):
+        s = self.stats(stalled=True)
+        self.assertEqual((s["busy_low"], s["busy_high"]), (960.0, 1860.0))
+
+    def test_gaps_in_which_nothing_runs_are_binned_by_length(self):
+        s = self.stats()
+        self.assertEqual(s["idle"], {"short": 600.0, "mid": 0.0, "long": 0.0})
+
+    def test_a_wait_is_covered_by_another_sessions_work(self):
+        s = self.stats()
+        self.assertEqual((s["wait"], s["covered"]), (2100.0, 1200.0))
+
+    def test_stalled_turns_raise_only_the_upper_bound_of_coverage(self):
+        s = self.stats(stalled=True)
+        # B1 stalls, so it no longer counts at the lower bound: A1's wait loses
+        # its 900 s of cover, B1's own wait is still covered by A2 for 300 s.
+        self.assertEqual((s["covered"], s["covered_high"]), (300.0, 1200.0))
+
+    def test_a_session_does_not_cover_its_own_wait(self):
+        import report
+
+        old, report.ATTENTION_MIN_PROMPTS = report.ATTENTION_MIN_PROMPTS, 2
+        try:
+            s = report.attention_stats([
+                self.turn("A", 0, 600, wait=1200),
+                self.turn("A", 1800, 2100),
+            ])
+        finally:
+            report.ATTENTION_MIN_PROMPTS = old
+        self.assertEqual((s["wait"], s["covered"]), (1200.0, 0.0))
+
+    def test_typed_slots_and_days(self):
+        s = self.stats()
+        self.assertEqual((s["days"], s["slots"]), (1, 4))
+
+    def test_a_day_with_too_few_prompts_is_left_out(self):
+        import report
+
+        self.assertIsNone(report.attention_stats([self.turn("A", 0, 600)]))
+        self.assertEqual(report.attention_lines([]), [])
+
+    def test_extractor_records_the_end_of_agent_work(self):
+        sid = "end-s1"
+        path = os.path.join(tempfile.mkdtemp(prefix="usage-stats-end-"), sid + ".jsonl")
+        _write_jsonl(path, [
+            _user(sid, "2026-01-01T10:00:00Z", "go"),
+            _assistant(sid, "2026-01-01T10:02:00Z"),
+            _assistant(sid, "2026-01-01T10:20:00Z"),  # a stall, still the same turn
+            _user(sid, "2026-01-01T12:00:00Z", "next"),
+        ])
+        rows = {p["turn"]: p for p in extract.extract_file(path)[sid]["prompts"]}
+        end = datetime(2026, 1, 1, 10, 20, tzinfo=timezone.utc).timestamp()
+        self.assertEqual(rows[1]["agent_end"], end)
 
 
 class TagSpellingTest(unittest.TestCase):

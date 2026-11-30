@@ -248,6 +248,136 @@ def wait_lines(prompts):
     return out
 
 
+ATTENTION_MIN_PROMPTS = 5   # a day needs this many typed prompts to count
+SLOT_SECONDS = 300          # a typed prompt shows the user was there in this slot
+
+
+def _epoch(iso):
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
+
+
+def _merge(intervals):
+    """Union of (start, end) intervals as a sorted list."""
+    out = []
+    for s, e in sorted(i for i in intervals if i[1] > i[0]):
+        if out and s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        else:
+            out.append((s, e))
+    return out
+
+
+def _overlap(start, end, merged):
+    """Seconds of (start, end) that lie inside a merged interval list."""
+    return sum(max(0.0, min(end, e) - max(start, s)) for s, e in merged)
+
+
+def attention_stats(prompts):
+    """Numbers behind the ATTENTION section; None when no day has enough data.
+
+    A typed turn is busy from the prompt to the end of the agent's work. Stalls
+    inside a turn are part of that span, because the transcript cannot place
+    them. So "some session working" is shown as a range: the lower bound uses
+    only turns without a stall, the upper bound uses all turns.
+    """
+    turns = []
+    for p in prompts:
+        if p["kind"] == "auto" or p["agent_end"] is None:
+            continue
+        t0 = _epoch(p["ts"])
+        if t0 is None:
+            continue
+        turns.append({
+            "sid": p["session_id"], "t0": t0, "t1": max(t0, p["agent_end"]),
+            "stall": (p["stall_s"] or 0) > 0, "wait": p["wait_s"],
+        })
+    by_day = {}
+    for t in turns:
+        by_day.setdefault(datetime.fromtimestamp(t["t0"]).date(), []).append(t)
+    days = {d: ts for d, ts in by_day.items() if len(ts) >= ATTENTION_MIN_PROMPTS}
+    if not days:
+        return None
+    spans, busy_low, busy_high, slots = [], 0.0, 0.0, 0
+    idle = {"short": 0.0, "mid": 0.0, "long": 0.0}
+    for ts in days.values():
+        start = min(t["t0"] for t in ts)
+        end = max(t["t1"] for t in ts)
+        spans.append(end - start)
+        high = _merge([(t["t0"], t["t1"]) for t in ts])
+        low = _merge([(t["t0"], t["t1"]) for t in ts if not t["stall"]])
+        busy_high += sum(e - s for s, e in high)
+        busy_low += sum(e - s for s, e in low)
+        slots += len({int(t["t0"] // SLOT_SECONDS) for t in ts})
+        cursor = start
+        for s, e in high + [(end, end)]:
+            gap = s - cursor
+            if gap > 0:
+                key = "short" if gap <= 300 else "mid" if gap <= 1800 else "long"
+                idle[key] += gap
+            cursor = max(cursor, e)
+    # A wait is covered when a different session works during it.
+    all_turns = [t for ts in days.values() for t in ts]
+    total_wait = covered = covered_high = 0.0
+    for t in all_turns:
+        if t["wait"] is None or t["wait"] > AWAY_SECONDS or t["wait"] <= 0:
+            continue
+        w0 = t["t1"]
+        w1 = w0 + t["wait"]
+        near = [
+            o for o in all_turns
+            if o["sid"] != t["sid"] and o["t1"] > w0 and o["t0"] < w1
+        ]
+        total_wait += t["wait"]
+        covered += _overlap(
+            w0, w1, _merge([(o["t0"], o["t1"]) for o in near if not o["stall"]])
+        )
+        covered_high += _overlap(w0, w1, _merge([(o["t0"], o["t1"]) for o in near]))
+    spans.sort()
+    return {
+        "days": len(days), "median_span": spans[len(spans) // 2],
+        "span": sum(spans), "busy_low": busy_low, "busy_high": busy_high,
+        "idle": idle, "slots": slots, "wait": total_wait, "covered": covered,
+        "covered_high": covered_high,
+    }
+
+
+def attention_lines(prompts):
+    s = attention_stats(prompts)
+    if s is None:
+        return []
+    span = s["span"] or 1.0
+    idle_total = sum(s["idle"].values())
+    out = ["", "ATTENTION (workdays with at least %d typed prompts)" % ATTENTION_MIN_PROMPTS]
+    out.append(
+        "  %d days, median %s from the first prompt to the last agent work"
+        % (s["days"], fmt_duration(s["median_span"]))
+    )
+    out.append(
+        "  some session working: %d%% to %d%% of that time (stalls counted at the"
+        " upper end)" % (round(100 * s["busy_low"] / span), round(100 * s["busy_high"] / span))
+    )
+    out.append(
+        "  no session working: %s in total; %s in gaps up to 5 min, %s in 5 to 30 min,"
+        " %s in gaps over 30 min"
+        % (fmt_duration(idle_total), fmt_duration(s["idle"]["short"]),
+           fmt_duration(s["idle"]["mid"]), fmt_duration(s["idle"]["long"]))
+    )
+    out.append(
+        "  5-minute slots with a typed prompt: %d (%s), a lower bound of your active time"
+        % (s["slots"], fmt_duration(s["slots"] * SLOT_SECONDS))
+    )
+    if s["wait"]:
+        out.append(
+            "  waits (up to 4 h) during which another session worked: %d%% to %d%% of %s"
+            % (round(100 * s["covered"] / s["wait"]),
+               round(100 * s["covered_high"] / s["wait"]), fmt_duration(s["wait"]))
+        )
+    return out
+
+
 def tool_lines(con, sessions, noise):
     """Most used tools, skills, MCP servers, subagents and programs of a week."""
     out = ["TOOLS USED (calls)"]
@@ -484,6 +614,7 @@ def render_week(con, iso_week, threshold, use_categories=False, hidden=()):
     cfg = load_config()
     out.extend(tag_lines(prompts, cfg.get("error_tags") or {}))
     out.extend(wait_lines(prompts))
+    out.extend(attention_lines(prompts))
     out.append("")
     out.extend(hard_lines(sessions, prompts))
     out.append("")
