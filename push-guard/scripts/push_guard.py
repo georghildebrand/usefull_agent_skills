@@ -202,6 +202,20 @@ def hook(remote_name, remote_url, stdin=sys.stdin):
 
 
 def main(argv):
+    """Run one command. A failing git call ends in a short message and exit code 2.
+
+    Without this, running `scan` outside a repository printed a Python traceback.
+    In hook mode the non-zero code still stops the push, which is what we want when
+    the check could not run.
+    """
+    try:
+        return _run(argv)
+    except RuntimeError as err:
+        print("push-guard: git failed: %s" % err, file=sys.stderr)
+        return 2
+
+
+def _run(argv):
     if len(argv) >= 2 and argv[0] == "hook":
         return hook(argv[1], argv[2] if len(argv) > 2 else "")
     if argv and argv[0] == "scan":
@@ -210,7 +224,11 @@ def main(argv):
             print("push-guard: no term list at %s" % terms_path(), file=sys.stderr)
             return 2
         if "--range" in argv:
-            rev_range = argv[argv.index("--range") + 1].split()
+            i = argv.index("--range")
+            if len(argv) <= i + 1:
+                print("push-guard: --range needs a value such as A..B", file=sys.stderr)
+                return 2
+            rev_range = argv[i + 1].split()
             hits = scan_range(rev_range, terms)
         elif "--tree" in argv:
             i = argv.index("--tree")

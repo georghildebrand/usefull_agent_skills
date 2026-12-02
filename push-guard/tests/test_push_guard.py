@@ -169,5 +169,43 @@ class ScanTreeTest(unittest.TestCase):
         self.assertEqual(kinds, ["docs/secret-name-plan.md", "x.txt"])
 
 
+class MainErrorTest(unittest.TestCase):
+    """A failing git call gives a short message and exit code 2, not a traceback."""
+
+    def setUp(self):
+        fd, self.terms = tempfile.mkstemp(prefix="push-guard-terms-")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("secret-name\n")
+        os.environ["PUSH_GUARD_TERMS"] = self.terms
+        self.outside = tempfile.mkdtemp(prefix="push-guard-nogit-")
+        self.old_cwd = os.getcwd()
+        os.chdir(self.outside)
+
+    def tearDown(self):
+        os.chdir(self.old_cwd)
+        os.environ.pop("PUSH_GUARD_TERMS", None)
+        os.remove(self.terms)
+
+    def run_main(self, argv):
+        err = io.StringIO()
+        old, sys.stderr = sys.stderr, err
+        try:
+            code = push_guard.main(argv)
+        finally:
+            sys.stderr = old
+        return code, err.getvalue()
+
+    def test_scan_outside_a_repository_reports_the_git_error(self):
+        code, err = self.run_main(["scan", "--tree"])
+        self.assertEqual(code, 2)
+        self.assertIn("push-guard: git failed", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_range_without_a_value_is_a_usage_error(self):
+        code, err = self.run_main(["scan", "--range"])
+        self.assertEqual(code, 2)
+        self.assertIn("--range needs a value", err)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
