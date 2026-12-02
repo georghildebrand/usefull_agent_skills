@@ -596,6 +596,24 @@ atlassian-cli --profile <bitbucket-profile> \
   --branch <branch-name>
 ```
 
+### Read the log of a finished pipeline — use `pipeline logs`, not `bitbucket api`
+
+`bitbucket api .../pipelines/{uuid}/steps/{step}/log` can answer a finished step
+with `HTTP 307` (redirect to the stored log). The `api` command does not follow
+redirects, so the file stays empty and exit code is 1. Observed on
+a finished step; the same call worked for another step earlier.
+The typed command follows the redirect:
+
+```bash
+atlassian-cli --profile <bitbucket-profile> bitbucket pipeline logs \
+  --workspace <workspace-slug> --repo <repo-slug> --pipeline <build-number> \
+  > pipeline.log
+# optional: --step <name pattern>, --grep <pattern> -i, --failed-only
+```
+
+Pipeline number or UUID both work. A pipeline in state `PENDING` has no log yet
+(output of about 46 bytes). Check the state first with `bitbucket pipeline list`.
+
 ---
 
 ## Jira issue types — use the right type
