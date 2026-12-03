@@ -499,6 +499,8 @@ class InventoryTest(unittest.TestCase):
         os.makedirs(os.path.join(home, "plugins"))
         with open(os.path.join(home, "plugins", "installed_plugins.json"), "w") as fh:
             json.dump({"plugins": {"pl@market": [{"installPath": plugin}]}}, fh)
+        with open(os.path.join(home, "settings.json"), "w") as fh:
+            json.dump({"enabledPlugins": {"pl@market": True}}, fh)
         settings = os.path.join(home, "user.json")
         with open(settings, "w") as fh:
             json.dump(
@@ -519,12 +521,13 @@ class InventoryTest(unittest.TestCase):
         # No value from the settings files may end up in the stored list.
         self.assertNotIn("SECRET", repr(items))
 
-    def test_a_plugin_switched_off_in_settings_is_not_listed(self):
+    def test_only_a_plugin_switched_on_in_settings_is_listed(self):
+        """Off means `false` or no entry at all, as in `claude plugin list`."""
         import inventory
 
         home = tempfile.mkdtemp(prefix="usage-stats-home-")
         paths = {}
-        for name in ("on", "off", "back"):
+        for name in ("on", "off", "back", "never"):
             plugin = os.path.join(home, "cache", name)
             os.makedirs(os.path.join(plugin, "skills", "sk"))
             open(os.path.join(plugin, "skills", "sk", "SKILL.md"), "w").close()

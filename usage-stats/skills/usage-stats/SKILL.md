@@ -139,12 +139,13 @@ servers, read from the Claude Code folders, the installed plugins and the
 `mcpServers` keys of the user settings file. Only names are stored; the settings
 file also holds tokens, so its values are never read into the database.
 `INSTALLED BUT NOT USED` lists every installed item that no session used in the
-last `unused_after_days` days (default 28). A plugin that the settings switch off
-(`enabledPlugins` set to `false`, in `settings.json` or `settings.local.json`) is
-left out, because it adds nothing to the context. Only those booleans are read.
-A plugin switched off in some other way, for example by a project or managed
-setting, is still listed; compare with `claude plugin list` when a count looks
-too high.
+last `unused_after_days` days (default 28). Only a plugin that the settings switch
+on is listed (`enabledPlugins` set to `true`, in `settings.json` or
+`settings.local.json`; the local file wins). A plugin set to `false` and a plugin
+with no entry at all are left out, because neither adds anything to the context.
+This matches `claude plugin list`. Only those booleans are read. A plugin that is
+switched on only by a project setting is not listed; compare with
+`claude plugin list` when a count looks too low.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py"                   # refresh the installed list
