@@ -79,6 +79,25 @@ plugin agent cannot start its own MCP servers. Each one has its own `make instal
 |---|---|---|
 | [`craft-agent`](craft-agent/) | `/craft` plus 12 `craft-<tool>` agents that drive the open-source ArtCraft desktop apps (PDF, documents, spreadsheets, photos, vector, CAD, layout, video, audio) over MCP, on copies of your files in a job folder | You want an agent to edit or convert a file with an open-source desktop tool |
 
+## Skills and plugins by other authors
+
+I did not write these. I use them every day next to the skills in this
+repository. They are not part of this repository; install each one from its own
+source. Read a repository before you install it: the
+[`repo-install-safety-check`](skills/repo-install-safety-check/SKILL.md) skill
+lists what an install runs.
+
+| Skill or plugin | Source | What it does | Use when |
+|---|---|---|---|
+| `superpowers` | [obra/superpowers](https://github.com/obra/superpowers) | Process skills: brainstorming before building, writing and executing plans, test-driven development, systematic debugging, verification before claiming done, git worktrees, code review | You want the agent to follow a fixed working method instead of jumping into code |
+| `superpowers-developing-for-claude-code` | [obra/superpowers-developing-for-claude-code](https://github.com/obra/superpowers-developing-for-claude-code) | Reference skills for building Claude Code plugins, hooks, skills and settings | You write or debug a plugin, hook or skill |
+| `understand-anything` | [Egonex-AI/Understand-Anything](https://github.com/Egonex-AI/Understand-Anything) | Builds a knowledge graph of a codebase with subagents, with an interactive dashboard, guided tours, diff analysis and onboarding | You meet a large repository for the first time or want to know what a change touches |
+| `caveman` | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) | An output mode with very short replies: no articles, no filler words | You want to spend fewer output tokens and read less |
+| `sensitive-canary` | [coo-quack/sensitive-canary](https://github.com/coo-quack/sensitive-canary) | A `PreToolUse` hook that blocks a file read or command when the content holds secrets or personal data, until you add an allow tag to your prompt | You work in folders that hold credentials or personal data |
+| `explanatory-output-style` | [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) | An output style that adds short notes on why the code was written this way | You want to learn the codebase while the agent works in it |
+| Document skills (`docx`, `pptx`, `xlsx`, `pdf`, `skill-creator`) | [anthropics/skills](https://github.com/anthropics/skills) | Read, create and edit Office files and PDFs; create and test new skills | You need a real file format, or you start a new skill |
+| `paper2agent` | [jmiao24/Paper2Agent](https://github.com/jmiao24/Paper2Agent) | Turns a research paper and its code into a paper skill and a tested MCP server | You want to ask questions about a paper or run its method |
+
 ## Contributing
 
 - Keep skills focused on one job.
