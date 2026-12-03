@@ -17,8 +17,9 @@ next actor in every row. Live facts are checked again before they go in.
    by default (see "Page with comments"). Without a page, leave it out.
 3. **Optional notes** between table and waiting line, only when a `**you**` row needs
    more than about 20 words (see rule 7). A short numbered list, at most 3 notes.
-4. **One line:** `Waiting for you: 1. <item> 2. <item> ...`, each item in at most six
-   words and also a row in the table.
+4. **One line:** `Waiting for you: 1. <item> 2. <item> ...`. Each item is a verb with
+   its object, in at most ten words ("start the paid integration step in build 89",
+   not "PR build step"), and also a row in the table.
 
 No second table, no separate list of decisions, no "not urgent" section.
 
@@ -143,17 +144,17 @@ Status as of 2026-03-04 14:05 UTC. Checked just now: CI, pull requests.
 | Workstream | Topic | Context | State | Next step / who |
 |---|---|---|---|---|
 | **Library `order-checks`** ([PR 12](https://git.example.com/acme/order-checks/pull/12)) | Code, tests | New checks that reject orders with negative totals | ✅ 12 checks, 40 tests pass | — |
-| | CI | PR pipeline has a paid manual integration step | ✅ branch [build 88](https://ci.example.com/acme/order-checks/runs/88) green · ⏸ PR [build 89](https://ci.example.com/acme/order-checks/runs/89) at manual step (a few cents) | start it: **you**, see note 1 |
+| | CI | The pipeline for the pull request has an integration step that costs money, so a person must start it by hand | ✅ branch [build 88](https://ci.example.com/acme/order-checks/runs/88) green · ⏸ PR [build 89](https://ci.example.com/acme/order-checks/runs/89) at manual step (a few cents) | start it: **you**, see note 1 |
 | | Branch vs main | Main moved while the PR was open | 🟡 2 commits behind (docs only), worktree [/home/dev/worktrees/order-checks/fix-rounding](/home/dev/worktrees/order-checks/fix-rounding) | rebase: me, after your OK |
 | | Decision: WARN counts as amber? | Decides whether warnings block the release dashboard | ⏳ open, asked in [ABC-123](https://jira.example.com/browse/ABC-123) | **you**: reply "amber" or "red" in the ticket |
-| **Experiments** | E7 choose early, check late | Tests if picking the model before the holdout check holds up | ✅ held on 3 of 3 datasets | — |
+| **Experiments** | E7 choose early, check late | Tests whether we can choose the model before the check on held-back data and still get the same result | ✅ held on 3 of 3 datasets | — |
 | | E8 | Same test on the large dataset | ⏳ planned, about 4 USD | go: **you** |
-| **Shared results page** | "baseline always loses" | Team page claim that E7 disproved | 🟡 wrong since E7; correction drafted | approve: **you** |
+| **Shared results page** | "baseline always loses" | The team page says the baseline model always loses. Experiment E7 showed that this is wrong | 🟡 wrong since E7; correction drafted | approve: **you** |
 
 Notes:
 1. Open [build 89](https://ci.example.com/acme/order-checks/runs/89) and press "Run" on the integration step. It costs a few cents. Green means the PR can merge. Red means the agent reads the log and reports. Or skip it: the same checks already passed on the branch in build 88.
 
-Waiting for you: 1. start PR build step 2. WARN as amber 3. go for E8 4. approve page correction
+Waiting for you: 1. start the paid integration step in build 89 2. decide whether WARN counts as amber 3. give the go for experiment E8 4. approve the correction on the team page
 
 ## Common mistakes
 

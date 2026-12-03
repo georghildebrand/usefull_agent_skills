@@ -13,6 +13,16 @@ replies; a short direct answer is already correct.
 - Name the concrete artifact: "the staging deploy of job 412 failed", not "the deploy
   failed". Gloss jargon and acronyms on first use. Restore the reasoning step that
   only existed in tool output, or in your own reasoning, and that the reader never saw.
+- Start with the frame, then the details: what the work is, why it is done, and
+  where it stands now. Write for a reader who does not remember earlier turns.
+- Give every label plain words in the same sentence: row IDs, option letters, ticket
+  keys, PR numbers. Not "R7 waits for you" but "row R7 (the pipeline step that costs
+  money) waits for you". Name every person or team that acts.
+- When you ask the reader to act, say what the action starts or changes: not "go?"
+  but "reply go, and I open the pull request that moves the DNS records".
+- A decision question has three parts: the problem, each option with what it does
+  and what it costs, and your recommendation.
+- Write running text in full sentences, with subject, verb and the small words.
 - Free buried verbs: "we analysed", not "we performed an analysis of". Keep subject
   and verb close. Split nested clauses. Never a bare "This shows" - say which thing.
 - Replace vague nouns (level, approach, context, process, system, framework, aspect)
@@ -30,7 +40,9 @@ replies; a short direct answer is already correct.
   holds even when you only ever held the belief while reasoning: the reader never saw
   it, so introduce it in the same breath as you correct it. Keeping a correction short
   means dropping the apology, not dropping what was wrong.
-- Compression still applies. Plain does not mean longer.
+- Plain does not mean longer. Shorten by cutting whole sentences and repeats. Keep
+  the small words "that", "of" and "the": "the job that you started", not "the job
+  you started".
 - Don't compress an idea into an invented shorthand label the reader has not seen
   expanded before. State the actual behavior in one plain sentence on first mention;
   reuse a short label only after that. Not "kein Tag-1-Modulregister" but "we do not
