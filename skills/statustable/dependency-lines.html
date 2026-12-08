@@ -1,0 +1,103 @@
+<!--
+  Dependency lines for the status table page.
+
+  How to use:
+  1. Put the table's scroll container inside <div class="depwrap"> and add an
+     empty <svg class="deps" aria-hidden="true"></svg> as the first child of it.
+  2. Give every waiting row data-waits="<ids of the rows it waits for>",
+     for example <tr id="r57" data-waits="r7 r8">. Ids are the tr ids (lower case).
+  3. Paste the style element and the script element below once into the page,
+     after the table.
+
+  What it draws: a narrow column left of the table. Each line starts with a dot at
+  the row that must finish first and ends with an arrow at the row that waits.
+  Every line gets its own vertical lane, so lines do not lie on top of each other.
+  Hovering a row makes its lines thicker. The script also writes
+  "waits for R7, R8" into the row's Next cell, so the same fact is readable as
+  text. Below 640 px the table is stacked into cards: the lines are hidden there
+  and only the text stays.
+  Uses the page tokens --accent and --muted; works in light and dark mode.
+-->
+<style>
+.depwrap{position:relative;padding-left:var(--dep-gutter,0px)}
+.depwrap svg.deps{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.deps path{fill:none;stroke:var(--accent);stroke-width:1.5;opacity:.5;stroke-linejoin:round}
+.deps path.head{fill:var(--accent);stroke:none}
+.deps circle{fill:var(--accent);opacity:.75}
+.deps .on{opacity:1;stroke-width:2.5}
+.waits{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+@media(max-width:640px){.depwrap{padding-left:0}.depwrap svg.deps{display:none}.stack td .waits{grid-column:2}}
+</style>
+<script>
+(function () {
+  const wrap = document.querySelector('.depwrap');
+  if (!wrap) return;
+  const svg = wrap.querySelector('svg.deps');
+  const NS = 'http://www.w3.org/2000/svg';
+  const rows = [...wrap.querySelectorAll('tbody tr[id]')];
+  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+  const label = (r) => (r.querySelector('td.id') || {}).textContent || r.id.toUpperCase();
+  const edges = [];
+
+  rows.forEach((r, i) => {
+    const ids = (r.dataset.waits || '').split(/\s+/).filter((x) => byId[x]);
+    ids.forEach((x) => edges.push({ from: byId[x], to: r, a: rows.indexOf(byId[x]), b: i }));
+    if (!ids.length) return;
+    const cell = r.querySelector('td[data-l="Next"]') || r.lastElementChild;
+    const s = document.createElement('span');
+    s.className = 'waits';
+    s.textContent = '⤷ waits for ' + ids.map((x) => label(byId[x])).join(', ');
+    cell.appendChild(s);
+  });
+  if (!edges.length) return;
+
+  // Lanes: short lines first, each line takes the first lane where it overlaps no other line.
+  const lanes = [];
+  edges
+    .map((e) => Object.assign(e, { lo: Math.min(e.a, e.b), hi: Math.max(e.a, e.b) }))
+    .sort((p, q) => (p.hi - p.lo) - (q.hi - q.lo))
+    .forEach((e) => {
+      let k = lanes.findIndex((l) => l.every((o) => e.hi < o.lo || o.hi < e.lo));
+      if (k < 0) { k = lanes.length; lanes.push([]); }
+      lanes[k].push(e);
+      e.lane = k;
+    });
+  const W = lanes.length * 9 + 16;
+  wrap.style.setProperty('--dep-gutter', W + 'px');
+
+  const el = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+
+  function draw() {
+    if (getComputedStyle(svg).display === 'none') return;
+    const box = wrap.getBoundingClientRect();
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', box.height);
+    svg.replaceChildren();
+    const yOf = (r) => { const b = r.getBoundingClientRect(); return b.top - box.top + Math.min(18, b.height / 2); };
+    const xe = W - 3;
+    edges.forEach((e) => {
+      const x = W - 10 - e.lane * 9, y1 = yOf(e.from), y2 = yOf(e.to);
+      e.parts = [
+        el('path', { d: `M${xe} ${y1}H${x}V${y2}H${xe - 5}` }),
+        el('path', { class: 'head', d: `M${xe - 6} ${y2 - 4}L${xe} ${y2}L${xe - 6} ${y2 + 4}Z` }),
+        el('circle', { cx: xe - 1, cy: y1, r: 2.6 }),
+      ];
+      e.parts.forEach((p) => svg.appendChild(p));
+    });
+  }
+
+  rows.forEach((r) => {
+    const mine = () => edges.filter((e) => e.from === r || e.to === r);
+    r.addEventListener('mouseenter', () => mine().forEach((e) => (e.parts || []).forEach((p) => p.classList.add('on'))));
+    r.addEventListener('mouseleave', () => mine().forEach((e) => (e.parts || []).forEach((p) => p.classList.remove('on'))));
+  });
+
+  draw();
+  new ResizeObserver(draw).observe(wrap);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+})();
+</script>

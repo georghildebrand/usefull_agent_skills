@@ -82,6 +82,19 @@ No second table, no separate list of decisions, no "not urgent" section.
    Never write "run `make test`" or "open the PR" alone. Write
    `cd /home/dev/worktrees/app/fix-x && make test`, or the full PR link.
    Paths in commands are absolute; never use `~` or a relative path.
+12. **Record which row waits for which row.** A row waits for another row when it
+   cannot finish before the other one is done. Take this only from a stated
+   source: a ticket link ("has to be done before", "is blocked by"), a decision
+   of the user, or a fact that a row already states ("needs the playground, which
+   is removed after R7"). Do not guess an order from the sort of the table.
+   - In the chat table, end the Next step cell with `waits for R7, R8`.
+   - On the page, give the waiting row `data-waits="r7 r8"`; the page draws the
+     lines (see "Page with comments", step 2).
+   - When the row waits for something without a row (another team's ticket, a
+     request to IT), write it as text with its link: `waits for [ABC-456](<url>)`.
+     No line, because there is no row to connect.
+   - When the other row is done and removed from the table, remove the waiting
+     too, or the line points to nothing.
 
 Write in the user's language; keep the markers and column names.
 
@@ -108,6 +121,13 @@ give only the chat reply, without the `#` column.
    browser page cannot open a local directory; the chat table keeps the
    clickable worktree link. Follow the host's page design rules (in Claude
    Code: load `artifact-design` first).
+   When at least one row has a `waits for` (rule 12), copy the style and script
+   from [dependency-lines.html](dependency-lines.html) into the page and follow
+   its three steps. It draws a narrow column left of the table: a line runs from
+   a dot at the row that must finish first to an arrow at the row that waits.
+   Below 640 px the table becomes cards; there the script shows only the text
+   "waits for R7". Add one sentence above the table: "Lines on the left: the
+   row with the arrow waits for the row with the dot."
 3. **Use one file path per session**, for example `statustable.html` in the
    scratchpad directory. Publishing the same path again updates the same URL, so
    earlier comment threads stay on the page. A new path creates a new page.
@@ -174,4 +194,6 @@ Waiting for you: 1. start the paid integration step in build 89 2. decide whethe
 | Worktree named only by branch, or as plain text | Link the full absolute path from `git worktree list` |
 | Page published to a new file path on every update | Reuse the session's path, so the URL and the comment threads stay |
 | Row ids renumbered after an update | An existing row keeps its id; new rows get the next free number |
+| An order between rows that only the sort suggests, drawn as a line | Draw a line only for a stated dependency: a ticket link, a decision, or a fact in a row |
+| A line to a row that was removed as done | Remove the `waits for` together with the row it pointed to |
 | "I will see your comments" without the tool confirming it | Claim the watch only as the publish result reports it; otherwise ask the user to request a read |
