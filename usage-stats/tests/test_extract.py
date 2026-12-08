@@ -803,6 +803,141 @@ class WaitTimeTest(unittest.TestCase):
         self.assertIn("1 turns stalled over 5 min", text)
 
 
+def _say(sid, ts, text, tool=None, thinking=False):
+    """An assistant record with a text block, an optional tool call, or thinking."""
+    content = []
+    if thinking:
+        content.append({"type": "thinking", "thinking": "..."})
+    if text:
+        content.append({"type": "text", "text": text})
+    if tool:
+        content.append({"type": "tool_use", "id": "t-" + ts, "name": tool,
+                        "input": {}})
+    return {"type": "assistant", "sessionId": sid, "timestamp": ts,
+            "message": {"model": "m", "usage": {"output_tokens": 1},
+                        "content": content}}
+
+
+class TurnEndKindTest(unittest.TestCase):
+    """Sort the end of a turn: question, finished report, cut-off tool call."""
+
+    def kind(self, text, tool=None):
+        return extract.turn_end_kind((text, tool))
+
+    def test_text_without_question_is_a_report(self):
+        self.assertEqual(self.kind("Done. The tests pass."), "report")
+
+    def test_question_in_the_last_paragraph_is_a_question(self):
+        self.assertEqual(
+            self.kind("Result below.\n\nShall I push the change?"), "question"
+        )
+
+    def test_question_mark_in_an_earlier_paragraph_does_not_count(self):
+        # The question was asked and then answered in the same message.
+        self.assertEqual(
+            self.kind("Why did it fail?\n\nThe cache was stale. I fixed it."),
+            "report",
+        )
+
+    def test_full_width_question_mark_counts(self):
+        self.assertEqual(self.kind("続けますか？"), "question")
+
+    def test_a_tool_that_asks_the_user_is_a_question(self):
+        self.assertEqual(self.kind("Pick one.", tool="AskUserQuestion"), "question")
+        self.assertEqual(self.kind("", tool="ExitPlanMode"), "question")
+
+    def test_any_other_tool_call_at_the_end_is_a_cut_off_turn(self):
+        self.assertEqual(self.kind("Running it now.", tool="Bash"), "tool")
+
+    def test_nothing_shown_gives_none(self):
+        self.assertIsNone(extract.turn_end_kind(None))
+        self.assertIsNone(self.kind("   \n\n  "))
+
+    def test_thinking_only_record_shows_nothing(self):
+        msg = {"content": [{"type": "thinking", "thinking": "hmm"}]}
+        self.assertIsNone(extract.last_content(msg))
+
+    def test_last_block_decides_between_text_and_tool(self):
+        msg = {"content": [
+            {"type": "text", "text": "Checking?"},
+            {"type": "tool_use", "name": "Read", "input": {}},
+        ]}
+        self.assertEqual(extract.last_content(msg), ("Checking?", "Read"))
+
+
+class EndKindStoredTest(unittest.TestCase):
+    """The end of each turn reaches the database and the report."""
+
+    @classmethod
+    def setUpClass(cls):
+        sid = "endkind-s1"
+        path = os.path.join(
+            tempfile.mkdtemp(prefix="usage-stats-endkind-"), sid + ".jsonl"
+        )
+        _write_jsonl(
+            path,
+            [
+                _user(sid, "2026-01-01T10:00:00Z", "one"),
+                _say(sid, "2026-01-01T10:00:10Z", "Looking.", tool="Read"),
+                _say(sid, "2026-01-01T10:00:20Z", "All done."),
+                _user(sid, "2026-01-01T10:20:00Z", "two"),
+                _say(sid, "2026-01-01T10:20:10Z", "Should I send it?"),
+                # An automatic message arrives after the question. The turn
+                # still ends on the question.
+                _user(sid, "2026-01-01T10:20:20Z", "<task-notification> done"),
+                _user(sid, "2026-01-01T10:40:00Z", "three"),
+                _say(sid, "2026-01-01T10:40:10Z", "Starting.", tool="Bash"),
+                _user(sid, "2026-01-01T11:00:00Z", "four"),
+                _say(sid, "2026-01-01T11:00:10Z", "", tool="AskUserQuestion"),
+                _user(sid, "2026-01-01T11:20:00Z", "five"),
+            ],
+        )
+        cls.con = connect()
+        extract.store(cls.con, extract.extract_file(path))
+        cls.rows = {
+            r["turn"]: r
+            for r in cls.con.execute(
+                "SELECT * FROM prompts WHERE session_id = ?", (sid,)
+            )
+        }
+
+    def test_each_turn_stores_how_it_ended(self):
+        self.assertEqual(self.rows[1]["end_kind"], "report")
+        self.assertEqual(self.rows[2]["end_kind"], "question")
+        self.assertEqual(self.rows[4]["end_kind"], "tool")
+        self.assertEqual(self.rows[5]["end_kind"], "question")
+
+    def test_a_turn_without_an_assistant_message_has_no_end_kind(self):
+        self.assertIsNone(self.rows[6]["end_kind"])  # the last prompt, unanswered
+        self.assertIsNone(self.rows[3]["end_kind"])  # the automatic message
+
+    def test_report_splits_long_waits_by_end_kind(self):
+        import report
+
+        lines = report.end_kind_lines(list(self.rows.values()))
+        text = "\n".join(lines)
+        self.assertIn("a finished report 1", text)
+        self.assertIn("a question to you 2", text)
+        self.assertIn("a cut-off tool call 1", text)
+
+    def test_report_skips_the_split_for_old_rows(self):
+        import report
+
+        old = {"kind": "task", "agent_s": 5, "wait_s": 1500, "stall_s": 0}
+        self.assertEqual(report.end_kind_lines([old]), [])
+
+    def test_an_old_database_gets_the_column(self):
+        import sqlite3
+
+        con = sqlite3.connect(":memory:")
+        con.row_factory = sqlite3.Row
+        con.execute("CREATE TABLE sessions (session_id TEXT)")
+        con.execute("CREATE TABLE prompts (session_id TEXT, turn INTEGER)")
+        common.migrate(con)
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(prompts)")}
+        self.assertIn("end_kind", cols)
+
+
 class StallToolTest(unittest.TestCase):
     """A stall is named after the tool that was pending when the silence ended."""
 

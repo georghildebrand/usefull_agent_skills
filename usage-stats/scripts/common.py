@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS prompts (
   wait_s REAL,
   agent_end REAL,
   stall_tools TEXT,
+  end_kind TEXT,
   PRIMARY KEY (session_id, turn)
 );
 CREATE INDEX IF NOT EXISTS idx_prompts_kind ON prompts(kind);
@@ -354,6 +355,7 @@ def migrate(con):
         ("wait_s", "REAL"),
         ("agent_end", "REAL"),
         ("stall_tools", "TEXT"),
+        ("end_kind", "TEXT"),
     ):
         # An empty set means the table does not exist yet; the schema creates it.
         if prompt_cols and col not in prompt_cols:

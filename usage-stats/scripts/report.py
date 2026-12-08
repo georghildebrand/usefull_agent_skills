@@ -204,6 +204,44 @@ def tag_lines(prompts, error_tags):
     return ["", "FLAGGED BY YOU (hashtags)"] + wrap_names("  ", names)
 
 
+END_KIND_LABELS = (
+    ("question", "a question to you"),
+    ("report", "a finished report"),
+    ("tool", "a cut-off tool call"),
+    (None, "not known"),
+)
+
+
+def _end_kind(prompt):
+    """end_kind of a prompt row; None for a row from before the column existed."""
+    try:
+        return prompt["end_kind"]
+    except (KeyError, IndexError):
+        return None
+
+
+def end_kind_lines(rows):
+    """Waits over 10 minutes, grouped by how the turn before them ended.
+
+    A turn that ends on a question waits for a decision. A turn that ends on a
+    finished report waits for the user to read it. The split is a heuristic
+    from the last message (see extract.turn_end_kind). [] when no wait is that
+    long, or when no row carries the information yet.
+    """
+    long_waits = [
+        p for p in rows
+        if p["wait_s"] is not None and 600 < p["wait_s"] <= AWAY_SECONDS
+    ]
+    if not long_waits or all(_end_kind(p) is None for p in long_waits):
+        return []
+    parts = []
+    for key, label in END_KIND_LABELS:
+        group = [p["wait_s"] for p in long_waits if _end_kind(p) == key]
+        if group:
+            parts.append("%s %d (%s)" % (label, len(group), fmt_duration(sum(group))))
+    return ["  waits over 10 min after: " + ", ".join(parts)]
+
+
 def wait_lines(prompts):
     """Where sessions lose time to the user: waiting after a turn, and stalls in it.
 
@@ -239,6 +277,7 @@ def wait_lines(prompts):
             "  %d of %d waits over 10 min, %d over 30 min"
             % (over10, len(waits), over30)
         )
+        out.extend(end_kind_lines(rows))
     if stalls:
         out.append(
             "  %d turns stalled over 5 min inside the turn, %s in total"

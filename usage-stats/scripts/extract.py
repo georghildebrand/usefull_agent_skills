@@ -275,6 +275,55 @@ def advance_turn(prompt, t, tool=None):
     prompt["_cursor"] = t
 
 
+# Tools that hand the decision to the user. A turn that ends on one of them is
+# a question to the user, whatever the last text says.
+QUESTION_TOOLS = ("AskUserQuestion", "ExitPlanMode")
+
+
+def last_content(msg):
+    """(text, tool) of the last thing an assistant record shows, or None.
+
+    tool is the name of the last block when that block is a tool call, else
+    None. A record with only thinking blocks shows nothing the user reads, so it
+    returns None and the caller keeps the earlier value.
+    """
+    content = msg.get("content")
+    if isinstance(content, str):
+        return (content, None) if content.strip() else None
+    blocks = [b for b in content or [] if isinstance(b, dict)]
+    shown = [b for b in blocks if b.get("type") in ("text", "tool_use")]
+    if not shown:
+        return None
+    text = "\n".join(b.get("text") or "" for b in shown if b["type"] == "text")
+    tool = shown[-1].get("name") if shown[-1]["type"] == "tool_use" else None
+    return text, tool
+
+
+def turn_end_kind(last):
+    """How a turn ended, from the last thing the assistant showed.
+
+    question: the turn ends on a tool that asks the user, or the last
+        paragraph of the last message contains a question mark.
+    report: the last message is text without a question in its last paragraph.
+    tool: the last record is a tool call, so the turn was cut off (interrupt,
+        permission question or a crash) and no final message exists.
+    None: the assistant showed nothing.
+
+    A rhetorical question in the last paragraph still counts as a question, and
+    a request written without a question mark counts as a report. The result is
+    a heuristic for sorting waits, not a measurement of what the user had to do.
+    """
+    if last is None:
+        return None
+    text, tool = last
+    if tool is not None:
+        return "question" if tool in QUESTION_TOOLS else "tool"
+    paragraphs = [p for p in text.strip().split("\n\n") if p.strip()]
+    if not paragraphs:
+        return None
+    return "question" if re.search(r"[?？]", paragraphs[-1]) else "report"
+
+
 def extract_file(path, patterns=None):
     """Aggregate one transcript file into {session_id: {row, prompts, ...}}."""
     patterns = patterns or compile_patterns()
@@ -380,6 +429,7 @@ def extract_file(path, patterns=None):
                     "_auto_since": False,
                     "_absent": False,
                     "_cursor": t,
+                    "_last": None,
                 }
                 st["prompts"].append(prompt)
                 if typed:
@@ -392,6 +442,12 @@ def extract_file(path, patterns=None):
             msg = rec.get("message", {}) or {}
             if msg.get("model"):
                 st["models"].add(msg["model"])
+            shown = last_content(msg)
+            turn = st.get("open_turn")
+            if shown is not None and turn is not None:
+                # The last thing shown before the next typed prompt is what the
+                # user waited on, so each record replaces the one before.
+                turn["_last"] = shown
             usage = msg.get("usage") or {}
             row["tokens_in"] += usage.get("input_tokens") or 0
             row["tokens_out"] += usage.get("output_tokens") or 0
@@ -490,8 +546,8 @@ def store(con, sessions):
         con.executemany(
             "INSERT INTO prompts"
             " (session_id,turn,ts,chars,text_head,kind,tags,agent_s,stall_s,"
-            " wait_s,agent_end,stall_tools)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            " wait_s,agent_end,stall_tools,end_kind)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     sid,
@@ -506,6 +562,7 @@ def store(con, sessions):
                     p["wait_s"],
                     p["agent_end"],
                     ",".join("%s:%d" % (n, s) for n, s in p["stall_tools"]) or None,
+                    turn_end_kind(p["_last"]),
                 )
                 for p in st["prompts"]
             ],

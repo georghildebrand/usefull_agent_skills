@@ -200,6 +200,21 @@ session was idle. The data does not say which case applies.
 Records that carry the time of the next prompt (queue notes, attachments) are not
 agent work, so they are ignored. Only assistant records and tool results count.
 
+`extract.py` also stores `end_kind` for each turn: how the turn ended. The report
+splits the waits over 10 minutes by it (`waits over 10 min after: ...`):
+
+| `end_kind` | Meaning |
+|---|---|
+| `question` | the turn ended on a question tool (`AskUserQuestion`, `ExitPlanMode`), or the last paragraph of the last message holds a question mark. The session waited for a decision |
+| `report` | the last message is text with no question in its last paragraph. The session waited for you to read it |
+| `tool` | the last record is a tool call: the turn was cut off, for example by an interrupt or a permission question |
+| not known | no assistant message in the turn, or a row indexed before this column existed |
+
+This is a heuristic on the last message. A rhetorical question counts as a question,
+and a request without a question mark counts as a report. Only the text of the last
+paragraph is inspected; it is never stored. Rows indexed before the column existed
+stay empty until `extract.py --all` runs once; it keeps the labels from `classify.py`.
+
 ## Attention
 
 `ATTENTION` answers one question: does a long wait cost time? A session that
