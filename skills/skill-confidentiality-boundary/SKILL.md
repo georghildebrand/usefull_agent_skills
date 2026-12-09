@@ -22,6 +22,16 @@ Skills reusable across projects and contexts. **Never embed internal company dat
 - Strategic information, roadmap details, business metrics
 - Internal tooling, processes, workflows specific to one org
 - Proprietary algorithms, custom implementations
+- The author's own name, including the first name alone ("Alice's priority list",
+  "Owner: Alice") — write "the owner" or leave it out
+- Local absolute paths that contain the user name: `/Users/<name>/…`,
+  `/home/<name>/…`, `C:\Users\<name>\…`. Write paths relative to the repo root, or
+  `~/` or `<REPO_ROOT>/`. Logs and throwaway scripts written by agents are the
+  usual place where these paths end up
+
+The same rules apply to a whole repository before it leaves the machine (a push to a
+personal or public remote), not only to skill files. Old commits keep removed text:
+if the history contains it, squash or rewrite the history before the first push.
 
 **After writing a skill:**
 - Search for proper nouns (company/product names) → generalize
@@ -113,6 +123,10 @@ At <Company Name>, this saved 3 hours per week on debugging.
 - [ ] Examples use generic names (`job-123`, `user-data`, `forecast-output`)
 - [ ] No internal profile names, workspace slugs, or note identifiers
 - [ ] No hidden memory IDs, note keys, or other traceable internal IDs
+- [ ] No author name, not even the first name alone
+- [ ] No local absolute paths with a user name (`grep -rnE '/Users/[a-z]|/home/[a-z]|C:\\Users\\'`); paths are repo-relative
+- [ ] Commit author e-mail is a no-reply address, not the company address (`git log --format='%ae' | sort -u`)
+- [ ] Git history does not contain what the files no longer contain (squash before the first push)
 
 **Red flag:** If you'd anonymize this before sharing with colleague outside your company, remove from skill.
 
@@ -175,6 +189,8 @@ databricks jobs get-run --run-id <RUN_ID> \
 | **Real workspace URLs** | Use `https://<WORKSPACE_URL>` or `https://workspace.cloud.databricks.com` |
 | **Citing internal metrics** | Use relative terms: "improved performance", "reduced latency" |
 | **Proprietary algorithm details** | Describe the pattern, not the implementation |
+| **Searching only for company names** | The author's first name and `/Users/<name>/` paths in logs and review scripts are missed. Search for properties (name, home path, e-mail, ID pattern), not a list of known words |
+| **Cleaning the files but not the history** | Removed text stays in old commits. Before the first push, squash to one commit or rewrite the history |
 
 ## Red Flags - STOP and Redact
 
