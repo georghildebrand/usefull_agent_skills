@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
+    AUTO_KIND,
     AWAY_SECONDS,
     IDLE_GAP_SECONDS,
     PROMPT_HEAD_CHARS,
@@ -28,6 +29,7 @@ from common import (  # noqa: E402
     connect,
     find_tags,
     is_automatic,
+    is_scripted_session,
     load_config,
 )
 
@@ -369,9 +371,12 @@ def extract_file(path, patterns=None):
                 "times": [],
                 "usage": {},
                 "pending": {},
+                "entrypoint": None,
             },
         )
         row = st["row"]
+        if rec.get("entrypoint") and not st["entrypoint"]:
+            st["entrypoint"] = rec["entrypoint"]
 
         if rec.get("type") == "ai-title" and rec.get("aiTitle"):
             row["ai_title"] = rec["aiTitle"]
@@ -504,6 +509,11 @@ def extract_file(path, patterns=None):
             row["started_at"] = row["ended_at"] = None
             row["wall_seconds"] = row["active_seconds"] = 0.0
         row["repo"] = repo_of(row["cwd"])
+        # A background job keeps its own kind; it is already counted apart.
+        if row["session_kind"] != "bg" and is_scripted_session(
+            st["entrypoint"], row["cwd"]
+        ):
+            row["session_kind"] = AUTO_KIND
         row["indexed_at"] = datetime.now(timezone.utc).isoformat()
     return sessions
 

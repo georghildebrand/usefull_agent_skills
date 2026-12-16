@@ -1115,5 +1115,90 @@ class TagSpellingTest(unittest.TestCase):
         self.assertFalse(common.is_automatic("make the test pass"))
 
 
+class ScriptedSessionTest(unittest.TestCase):
+    """Sessions that a program starts, such as a title generator, are automatic."""
+
+    def test_print_mode_entrypoint_is_scripted(self):
+        self.assertTrue(common.is_scripted_session("sdk-cli", "/home/dev/app"))
+
+    def test_session_in_a_temp_directory_is_scripted(self):
+        self.assertTrue(
+            common.is_scripted_session("claude-vscode", "/private/var/folders/ab/c1/T")
+        )
+        self.assertTrue(common.is_scripted_session("cli", "/var/folders/ab/c1/T/x"))
+
+    def test_typed_session_is_not_scripted(self):
+        self.assertFalse(common.is_scripted_session("cli", "/home/dev/app"))
+        self.assertFalse(common.is_scripted_session("claude-vscode", None))
+        self.assertFalse(common.is_scripted_session(None, None))
+
+    def _kind(self, sid, **fields):
+        path = os.path.join(tempfile.mkdtemp(prefix="usage-stats-kind-"), sid + ".jsonl")
+        first = dict(_user(sid, "2026-01-01T10:00:00Z", "name this chat"), **fields)
+        _write_jsonl(path, [first, _assistant(sid, "2026-01-01T10:00:05Z")])
+        return extract.extract_file(path)[sid]["row"]["session_kind"]
+
+    def test_extract_marks_a_print_mode_session_as_auto(self):
+        self.assertEqual(
+            self._kind("kind-s1", entrypoint="sdk-cli", cwd="/home/dev/app"), "auto"
+        )
+
+    def test_extract_keeps_a_typed_session_interactive(self):
+        self.assertEqual(
+            self._kind("kind-s2", entrypoint="cli", cwd="/home/dev/app"), "interactive"
+        )
+
+    def test_a_background_job_stays_a_background_job(self):
+        self.assertEqual(
+            self._kind("kind-s3", entrypoint="sdk-cli", sessionKind="bg"), "bg"
+        )
+
+    def _db_with_auto_session(self):
+        con = connect()
+        for sid, kind in (("auto-s1", "auto"), ("auto-s2", "interactive")):
+            con.execute(
+                # Both tests below call this helper on the shared test DB.
+                "INSERT OR REPLACE INTO sessions (session_id, transcript_path,"
+                " transcript_mtime, started_at, n_user_prompts, session_kind)"
+                " VALUES (?, '/x', 0, '2020-05-05T10:00:00+00:00', 1, ?)",
+                (sid, kind),
+            )
+        con.commit()
+        return con
+
+    def test_report_hides_auto_sessions_and_counts_them(self):
+        import report
+
+        con = self._db_with_auto_session()
+        sessions, _prompts, hidden = report.load_week(con, "2020-W19")
+        self.assertEqual([s["session_id"] for s in sessions], ["auto-s2"])
+        self.assertEqual(hidden, 1)
+
+    def test_migrate_marks_old_rows_by_their_stored_cwd(self):
+        # The transcript of an old row may be gone, so only the cwd is left.
+        con = connect()
+        for sid, kind in (("old-s1", "interactive"), ("old-s2", "bg")):
+            con.execute(
+                "INSERT OR REPLACE INTO sessions (session_id, transcript_path,"
+                " transcript_mtime, cwd, session_kind)"
+                " VALUES (?, '/x', 0, '/private/var/folders/ab/c1/T', ?)",
+                (sid, kind),
+            )
+        common.migrate(con)
+        kinds = dict(con.execute(
+            "SELECT session_id, session_kind FROM sessions"
+            " WHERE session_id IN ('old-s1', 'old-s2')"
+        ).fetchall())
+        self.assertEqual(kinds, {"old-s1": "auto", "old-s2": "bg"})
+
+    def test_classify_does_not_send_auto_sessions_to_the_model(self):
+        import classify
+
+        con = self._db_with_auto_session()
+        ids = [r["session_id"] for r in classify.fetch_pending(con, 100)]
+        self.assertIn("auto-s2", ids)
+        self.assertNotIn("auto-s1", ids)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

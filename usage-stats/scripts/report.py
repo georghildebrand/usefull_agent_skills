@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
+    AUTO_KIND,
     AWAY_SECONDS,
     FALLBACK_CATEGORY,
     WEEKLY_DIR,
@@ -63,7 +64,8 @@ def load_week(con, iso_week, use_categories=False, hidden=()):
 
     The "topic" key of each session holds the group label: the broad category
     when use_categories is set, otherwise the topic itself. Sessions of a hidden
-    category are left out and only counted.
+    category and sessions a program started (session_kind AUTO_KIND) are left
+    out and only counted.
     """
     start, end = week_bounds(iso_week)
     if use_categories:
@@ -82,7 +84,10 @@ def load_week(con, iso_week, use_categories=False, hidden=()):
               AND s.n_user_prompts > 0""" % label,
         (start.isoformat(), end.isoformat()),
     ).fetchall()
-    kept = [s for s in sessions if s["topic"] not in hidden]
+    kept = [
+        s for s in sessions
+        if s["topic"] not in hidden and s["session_kind"] != AUTO_KIND
+    ]
     hidden_count = len(sessions) - len(kept)
     sessions = kept
     ids = [r["session_id"] for r in sessions]

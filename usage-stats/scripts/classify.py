@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
+    AUTO_KIND,
     FALLBACK_CATEGORY,
     PROMPT_KINDS,
     SCRATCH_DIR,
@@ -176,9 +177,10 @@ def fetch_pending(con, limit):
              FROM sessions s
              LEFT JOIN classifications c USING (session_id)
             WHERE c.session_id IS NULL AND s.n_user_prompts > 0
+              AND COALESCE(s.session_kind, '') != ?
             ORDER BY s.started_at ASC
             LIMIT ?""",
-        (limit,),
+        (AUTO_KIND, limit),
     ).fetchall()
 
 

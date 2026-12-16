@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sqlite3
+import tempfile
 
 STATE_DIR = os.path.expanduser(
     os.environ.get("CLAUDE_USAGE_STATS_HOME", "~/.claude/usage-stats")
@@ -102,6 +103,32 @@ def is_automatic(text):
     if t.startswith("! ") and t[2:].strip():
         return True
     return bool(IDE_ONLY_RE.match(t))
+
+
+# A session that a program starts gets this session_kind. The report leaves it
+# out and the classifier does not send it to the model.
+AUTO_KIND = "auto"
+# Entrypoint of `claude -p` (print mode). Nobody types into such a session: a
+# program sends one prompt and reads the answer, for example to name a chat.
+SCRIPT_ENTRYPOINTS = ("sdk-cli",)
+# Tools start throwaway sessions in the system temp directory. The launchd run
+# may have no TMPDIR set, so the macOS per-user temp root is listed as well.
+TEMP_ROOTS = tuple(
+    sorted({
+        os.path.realpath(tempfile.gettempdir()),
+        "/private/var/folders",
+        "/var/folders",
+    })
+)
+
+
+def is_scripted_session(entrypoint, cwd):
+    """True when a program, not a person, started the session."""
+    if entrypoint in SCRIPT_ENTRYPOINTS:
+        return True
+    if not cwd:
+        return False
+    return any(cwd == root or cwd.startswith(root + "/") for root in TEMP_ROOTS)
 
 
 DEFAULT_CONFIG = {
@@ -360,4 +387,20 @@ def migrate(con):
         # An empty set means the table does not exist yet; the schema creates it.
         if prompt_cols and col not in prompt_cols:
             con.execute("ALTER TABLE prompts ADD COLUMN %s %s" % (col, kind))
+    # Rows indexed before AUTO_KIND existed. Their transcript may be deleted, so
+    # extract.py cannot read them again; the stored cwd is enough for the rule.
+    for root in TEMP_ROOTS if {"cwd", "session_kind"} <= have else ():
+        con.execute(
+            "UPDATE sessions SET session_kind = ?"
+            " WHERE COALESCE(session_kind, '') NOT IN (?, 'bg')"
+            " AND (cwd = ? OR cwd LIKE ? ESCAPE '\\')",
+            (AUTO_KIND, AUTO_KIND, root, _like_prefix(root)),
+        )
     con.commit()
+
+
+def _like_prefix(path):
+    """A LIKE pattern that matches every path below path, taken literally."""
+    for ch in ("\\", "%", "_"):
+        path = path.replace(ch, "\\" + ch)
+    return path + "/%"

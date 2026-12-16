@@ -118,6 +118,14 @@ categories set, the report groups by category. A topic that fits none goes to
 `other`. Categories listed in `hidden_categories` are left out of the report and
 counted in one line.
 
+Some sessions are started by a program, not by a person. One example is a tool
+that runs `claude -p` to give a chat a title. `extract.py` marks such a session
+with `session_kind = auto` when its entrypoint is `sdk-cli` (print mode) or its
+working directory is in the system temp directory. The report leaves these
+sessions out and counts them in the same line as hidden categories. The
+classifier does not send them to the model. This needs no category and no
+model call.
+
 ## Hardest sessions
 
 `HARDEST SESSIONS` lists up to five sessions per week with the most corrections
