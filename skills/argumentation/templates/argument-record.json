@@ -1,0 +1,29 @@
+{
+  "title": "Should every team run its own search index?",
+  "theme": "paper",
+  "nodes": [
+    {"id": "T", "role": "thesis", "text": "One shared index stores the documents; each team owns its ranking."},
+    {"id": "R1", "role": "reason", "text": "Storage is the same work for every team.", "base": 0.6},
+    {"id": "R2", "role": "reason", "text": "Ranking needs knowledge that only each team has.", "base": 0.6},
+    {"id": "E1", "role": "evidence", "text": "Three teams store the same documents today.", "evidence": "documented", "base": 0.8},
+    {"id": "E2", "role": "evidence", "text": "Two teams changed their ranking last quarter.", "evidence": "documented", "base": 0.7},
+    {"id": "X1", "role": "example", "text": "The legal team ranks by date, the sales team by customer.", "base": 0.6},
+    {"id": "O1", "role": "objection", "text": "One shared index is one point of failure.", "base": 0.6},
+    {"id": "A1", "role": "answer", "text": "The index runs with replicas in two regions.", "evidence": "planned", "base": 0.6},
+    {"id": "O2", "role": "objection", "text": "A shared index slows down each team's releases.", "base": 0.5},
+    {"id": "A2", "role": "answer", "text": "Teams change ranking without a release of the index.", "evidence": "inferred", "base": 0.5},
+    {"id": "Q1", "role": "test", "text": "Measure index load with all three teams for one week."}
+  ],
+  "edges": [
+    {"from": "R1", "to": "T", "rel": "supports"},
+    {"from": "R2", "to": "T", "rel": "supports"},
+    {"from": "E1", "to": "R1", "rel": "shown_by"},
+    {"from": "E2", "to": "R2", "rel": "shown_by"},
+    {"from": "X1", "to": "R2", "rel": "example_of"},
+    {"from": "O1", "to": "T", "rel": "attacks"},
+    {"from": "A1", "to": "O1", "rel": "answers"},
+    {"from": "O2", "to": "T", "rel": "attacks"},
+    {"from": "A2", "to": "O2", "rel": "answers"},
+    {"from": "Q1", "to": "A1", "rel": "tests"}
+  ]
+}

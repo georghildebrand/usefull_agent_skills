@@ -1,0 +1,10 @@
+{
+  "name": "argumentation-skill-tools",
+  "private": true,
+  "description": "Pinned tools for the argumentation skill: Markdy renders the scene, esbuild bundles the renderer into one page, puppeteer-core records the GIF.",
+  "dependencies": {
+    "@markdy/cli": "1.6.3",
+    "esbuild": "^0.25.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}
