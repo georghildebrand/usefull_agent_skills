@@ -147,7 +147,9 @@ markdy render argument.markdy --out argument.svg --no-open  # still picture of t
 ```
 
 Look at the result before you hand it over: open the page, or read one frame of
-the GIF as an image. `references/markdy.md` has the syntax subset, the mapping
+the GIF as an image. The default layout puts the thesis at the top and grows
+wide; for a document column set `"layout": "LR"` in the record, and split a
+record with more than about twelve boxes into two diagrams. `references/markdy.md` has the syntax subset, the mapping
 from roles to Markdy node kinds, the pitfalls (one of them: `npx markdy` can
 print nothing and do nothing, so call the file with `node`), and why `build_html.mjs` exists
 (Markdy's own `--offline` output is a still picture, and its animated output
@@ -180,6 +182,7 @@ record only for an unattended screen.
 | Colour as the only sign of a role | The script puts the role word in front of every label |
 | A number or a source that no material contains | Remove it, or tag the claim `inferred` |
 | The score reported as "the argument is 78% true" | Report it as a check that depends on base scores |
+| A wide diagram shrunk into a document column until nobody can read it | Set `"layout": "LR"`, and split the record: reasons in one diagram, objections and tests in a second |
 | A zoom or camera move on every step | Leave the camera still; the reveal and a glow are enough |
 | Flow lines written outside a `beat` in the scene | Markdy draws flows only inside beats |
 

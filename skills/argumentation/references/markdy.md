@@ -74,7 +74,8 @@ player:
 
 - `scene "<title>" theme=<name> type=flowchart`, then `layout BT` on its own
   line. `BT` (bottom to top) puts the thesis at the top, because every arrow
-  points toward it.
+  points toward it. `LR` puts the thesis at the right; the diagram is then tall
+  and narrow, which reads better in a document column.
 - A node is `<kind> <Id> "<label>"`. The id is one token of letters and digits.
   The label is in double quotes; long labels wrap by themselves.
 - `group <id> "<label>": <Id> <Id>` draws a labelled frame around its members,

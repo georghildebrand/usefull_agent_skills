@@ -66,6 +66,8 @@ def check(rec):
             warnings.append(f"node {nid}: text has {len(text)} characters, more than {MAX_TEXT}; shorten it or split the claim")
     if len(set(ids)) != len(ids):
         errors.append("node ids must be unique")
+    if rec.get("layout", "BT") not in ("BT", "LR", "TB", "RL"):
+        errors.append("layout must be BT, LR, TB or RL")
     theses = [n for n in nodes if n.get("role") == "thesis"]
     if len(theses) != 1:
         errors.append(f"exactly one thesis is needed, found {len(theses)}")
@@ -106,7 +108,7 @@ def render(rec):
     nodes, edges = rec["nodes"], rec.get("edges", [])
     by_id = {n["id"]: n for n in nodes}
     steps = build_steps(rec)
-    out = [f'scene "{rec.get("title", "Argument")}" theme={rec.get("theme", "paper")} type=flowchart', "layout BT", ""]
+    out = [f'scene "{rec.get("title", "Argument")}" theme={rec.get("theme", "paper")} type=flowchart', f'layout {rec.get("layout", "BT")}', ""]
     for n in nodes:
         kind, prefix, _ = ROLES[n["role"]]
         tag = f' [{n["evidence"]}]' if n.get("evidence") else ""

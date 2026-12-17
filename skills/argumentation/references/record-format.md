@@ -32,6 +32,7 @@ example is in `templates/argument-record.json`.
 |---|---|---|
 | `title` | yes | shown above the diagram; the question or the topic |
 | `theme` | no | a Markdy theme; default `paper`; `auto` follows light or dark mode |
+| `layout` | no | `BT` (default: thesis at the top, wide) or `LR` (thesis at the right, tall and narrow; fits a document column) |
 | `nodes` | yes | the boxes |
 | `edges` | yes | the arrows; an edge points from the supporting or attacking box to its target |
 | `steps` | no | a custom order of the reveal (see below) |
