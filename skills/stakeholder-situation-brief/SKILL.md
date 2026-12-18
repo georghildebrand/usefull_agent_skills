@@ -38,7 +38,7 @@ Sort every item into one of three piles before you draw anything:
 
 | Pile | Meaning | Example |
 |---|---|---|
-| Their statement | They said it, we heard or read it | "We must serve three customers by the end of the quarter." |
+| Their statement | They said it, we heard or read it | "We must serve <N> customers by <date>." |
 | Document | Written in a document we can cite | A plan that lists the dates |
 | Our inference | We concluded it ourselves | "So they probably lack capacity." |
 
@@ -63,7 +63,7 @@ pressures that have the same cause.
 
 Title: the title states the finding, not the topic.
 
-- Good: "Six pressures meet Team A at once; a shared service is its answer"
+- Good: "<N> pressures meet Team A at once; a shared service is its answer"
 - Bad: "Situation of Team A"
 
 Use the counterpart's own words for names and terms. If they say "deployment",
@@ -87,7 +87,7 @@ One bullet per pressure and one bullet per goal. Each bullet gives the reason
 behind the box: what happens, who feels it, and where we learned it.
 
 Example bullet (all names are placeholders):
-- Pressure "Fixed delivery dates": Team A has promised Product X to three
+- Pressure "Fixed delivery dates": Team A has promised Product X to <N>
   customers. Their statement, planning call. A missed date means a contract
   review.
 
@@ -98,7 +98,7 @@ picture but not in the table is a defect.
 
 | Figure | Source | Certainty |
 |---|---|---|
-| Example: "12 deployments" | Their status page | Documented |
+| Example: "<N> deployments" | Their status page | Documented |
 
 Certainty values (use exactly these five):
 

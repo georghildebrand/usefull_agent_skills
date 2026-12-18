@@ -56,12 +56,12 @@ placeholders.
 |---|---|---|---|
 | 1 | "We recommend that Team A owns X and Team B owns Y; we ask for two decisions" | Answer first | One sentence of recommendation. The concrete asks, as a short list. |
 | 2 | "Team A faces N pressures and has one answer of its own" | Situation, "what is" | The situation brief from `stakeholder-situation-brief`. End with: "Does this show your situation right? Please correct it." |
-| 3 | "Three gaps have no owner today" | Complication | The real gaps that nobody owns yet. Each gap: what is missing, who feels it, evidence. |
-| 4 | "The work splits into four parts with different owners" | Question and answer | How the thing splits into parts. For each part: a proposed owner. Frame it as "which part goes where". Never "we take over everything". Parts are MECE. |
+| 3 | "<N> gaps have no owner today" | Complication | The real gaps that nobody owns yet. Each gap: what is missing, who feels it, evidence. |
+| 4 | "The work splits into <N> parts with different owners" | Question and answer | How the thing splits into parts. For each part: a proposed owner. Frame it as "which part goes where". Never "we take over everything". Parts are MECE. |
 | 5 | "Each team gains something and keeps what matters to it" | Interests | Per team: what it gains, what it keeps, what it gives up. Interests, not positions. |
 | 6 | "Option B meets the shared criteria best; declining is the fallback" | Objective criteria | Options weighed against shared criteria. Short table here, full weighing in the appendix. Always include "do nothing / decline". It is also our BATNA. |
-| 7 | "Three open questions decide the split" | The ask | The questions that only the other team (or a third party) can answer. For each: who decides, by when. |
-| 8 | "A two-week joint test can settle the split before the senior meeting" | "What could be" | A small joint next step. Small, reversible, shared effort. |
+| 7 | "<N> open questions decide the split" | The ask | The questions that only the other team (or a third party) can answer. For each: who decides, by when. |
+| 8 | "A small joint test can settle the split before the senior meeting" | "What could be" | A small joint next step. Small, reversible, shared effort. |
 
 Appendix:
 
