@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Situation brief template</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d2330; --muted: #5b6475;
+    --red: #c0392b; --red-bg: #fdecea;
+    --green: #1e8449; --green-bg: #e8f6ee;
+    --center: #1f3a5f; --center-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171f; --fg: #e8ebf2; --muted: #9aa3b5;
+      --red: #ef8a7e; --red-bg: #3a1f1c;
+      --green: #7fd0a0; --green-bg: #17301f;
+      --center: #3b5f93; --center-fg: #ffffff;
+    }
+  }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg);
+         font: 16px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 1.3rem; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 56px 220px 56px 1fr;
+          gap: 8px; align-items: center; }
+  .col { display: grid; gap: 8px; }
+  .box { border-radius: 8px; padding: 8px 10px; border: 2px solid; }
+  .box b { display: block; }
+  .box span { color: var(--muted); font-size: .9rem; }
+  .pressure { border-color: var(--red); background: var(--red-bg); }
+  .goal { border-color: var(--green); background: var(--green-bg); }
+  .center { background: var(--center); color: var(--center-fg); text-align: center;
+            padding: 24px 12px; border-radius: 12px; font-weight: 600; }
+  .answer { grid-column: 3; margin-top: 16px; border: 2px dashed var(--center);
+            border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .lane { height: 100%; min-height: 40px; position: relative; overflow: hidden; }
+  .chev { position: absolute; top: 50%; left: -20px; width: 18px; height: 18px;
+          margin-top: -9px; border-top: 4px solid; border-right: 4px solid;
+          transform: rotate(45deg); opacity: .9; filter: drop-shadow(0 0 4px currentColor);
+          animation: flow 2.4s linear infinite; }
+  .lane.in .chev { color: var(--red); }
+  .lane.out .chev { color: var(--green); }
+  .chev:nth-child(2) { animation-delay: .8s; }
+  .chev:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes flow { to { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) {
+    .chev { animation: none; left: 40%; }
+    .chev:nth-child(2) { left: 55%; } .chev:nth-child(3) { left: 70%; }
+  }
+  .note { color: var(--muted); font-size: .9rem; margin-top: 16px; }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .lane, .answer { grid-column: auto; }
+    .lane { min-height: 24px; }
+  }
+</style>
+</head>
+<body>
+<h1>N pressures meet Team A; Y is their answer</h1>
+<div class="grid">
+  <div class="col">
+    <!-- 5 to 8 pressure boxes. Copy this block. -->
+    <div class="box pressure"><b>Pressure name</b><span>Two short lines of explanation. Use their words.</span></div>
+    <div class="box pressure"><b>Pressure name</b><span>Two short lines of explanation.</span></div>
+    <div class="box pressure"><b>Pressure name</b><span>Two short lines of explanation.</span></div>
+    <div class="box pressure"><b>Pressure name</b><span>Two short lines of explanation.</span></div>
+    <div class="box pressure"><b>Pressure name</b><span>Two short lines of explanation.</span></div>
+  </div>
+  <div class="lane in" aria-hidden="true"><i class="chev"></i><i class="chev"></i><i class="chev"></i></div>
+  <div class="center">Team A<br><small>role of the team</small></div>
+  <div class="lane out" aria-hidden="true"><i class="chev"></i><i class="chev"></i><i class="chev"></i></div>
+  <div class="col">
+    <!-- 4 to 6 goal boxes. -->
+    <div class="box goal"><b>Goal name</b><span>Two short lines of explanation.</span></div>
+    <div class="box goal"><b>Goal name</b><span>Two short lines of explanation.</span></div>
+    <div class="box goal"><b>Goal name</b><span>Two short lines of explanation.</span></div>
+    <div class="box goal"><b>Goal name</b><span>Two short lines of explanation.</span></div>
+  </div>
+  <div class="answer"><b>Their own answer</b><br><span>What Team A offers or plans to do.</span></div>
+</div>
+<p class="note">Does this show your situation right? Please correct anything that is wrong or missing.</p>
+</body>
+</html>
